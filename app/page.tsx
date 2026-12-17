@@ -1,6 +1,8 @@
+import type { CSSProperties } from "react";
 import ThemeToggle from "@/components/ThemeToggle";
 import Stage from "@/components/Stage";
 import PixelTrail from "@/components/PixelTrail";
+import SettingSun from "@/components/SettingSun";
 import { contact, projects, toolkit, type Project } from "@/lib/content";
 
 const panelName: Record<Project["panel"], string> = {
@@ -43,6 +45,7 @@ export default function Home() {
   return (
     <>
       <div className="grain" aria-hidden="true" />
+      <SettingSun />
       <Stage />
       <PixelTrail />
 
@@ -72,10 +75,12 @@ export default function Home() {
         <main id="top">
           {/* ================= hero: the original page, no box yet ================= */}
           <section className="hero" id="hero">
-            <div className="sun dither-shu" aria-hidden="true" />
             <div className="hero-copy">
-              <h1 className="enter enter-1">
-                Good software should feel <span className="pixel-mark">inevitable.</span> That&apos;s what I build.
+              <h1 className="lines" aria-label="Good software should feel inevitable. That's what I build.">
+                <span className="ln" aria-hidden="true"><span style={{ "--i": 0 } as CSSProperties}>Good software</span></span>
+                <span className="ln" aria-hidden="true"><span style={{ "--i": 1 } as CSSProperties}>should feel</span></span>
+                <span className="ln" aria-hidden="true"><span style={{ "--i": 2 } as CSSProperties}><span className="pixel-mark">inevitable.</span> That&apos;s</span></span>
+                <span className="ln" aria-hidden="true"><span style={{ "--i": 3 } as CSSProperties}>what I build.</span></span>
               </h1>
               <p className="lede enter enter-2">I turn 2am ideas into things that actually work.</p>
               <p className="note enter enter-2">

@@ -929,3 +929,35 @@ h1{
   .js-reveal [data-reveal]{opacity:1; transform:none;}
   .stage canvas{transition:none;}
 }
+
+/* ---------- mockup: the setting sun ---------- */
+/* the headline comes in one line at a time */
+h1.lines{max-width:none;}
+h1.lines .ln{display:block; overflow:hidden; padding-bottom:0.1em; margin-bottom:-0.1em;}
+h1.lines .ln > span{display:inline-block; transform:translateY(110%); animation:lineup 0.8s cubic-bezier(.2,.75,.15,1) forwards; animation-delay:calc(0.15s + var(--i) * 0.13s);}
+@keyframes lineup{ to{transform:none;} }
+
+/* the sun lives in its own fixed layer, behind the box and the text */
+.sunset{position:fixed; inset:0; z-index:0; pointer-events:none;}
+.sunset-sky{position:absolute; left:0; right:0; top:0; height:80vh; overflow:hidden;}
+.sunset-sun{
+  position:absolute;
+  top:48px;
+  right:calc(max(0px, (100vw - var(--shell)) / 2) + var(--s3) - 64px);
+  width:340px; height:340px; border-radius:50%;
+  opacity:calc(0.5 + var(--set, 0) * 0.3);
+  will-change:transform;
+}
+.sunset-horizon{
+  position:absolute; left:0; right:0; top:80vh; height:2px; opacity:0;
+  transform-origin:70% 50%;
+  background-image:linear-gradient(90deg, var(--shu) 50%, transparent 50%);
+  background-size:8px 2px;
+}
+@media (max-width:920px){
+  .sunset-sun{width:200px; height:200px; top:104px; right:calc(var(--s2) - 56px); opacity:calc(0.38 + var(--set, 0) * 0.3);}
+  .sunset-sky{height:70vh;} .sunset-horizon{top:70vh;}
+}
+@media (prefers-reduced-motion: reduce){
+  h1.lines .ln > span{transform:none; animation:none;}
+}
