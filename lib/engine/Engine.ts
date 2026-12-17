@@ -7,7 +7,11 @@ import { addLights, bakeStudio } from "./studio";
 import { contactShadowTexture } from "./textures";
 
 export type Anchor = { id: PanelId; x: number; y: number; t: number };
-export type FrameInfo = { anchors: Anchor[]; callouts: number; cx: number; cy: number };
+export type FrameInfo = {
+  anchors: Anchor[]; callouts: number; cx: number; cy: number;
+  /** dark mode only: how strongly the box lights the page (0..1), and its size on screen */
+  glow: number; r: number;
+};
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const smoothstep = (t: number) => t * t * (3 - 2 * t);
@@ -45,6 +49,15 @@ export class Engine {
   private boxRoot!: THREE.Group;
   private meshes: THREE.Mesh[] = [];
   private shadows: THREE.Object3D[] = [];
+  // night lighting: a rim light behind the box, a warm lamp inside it, and a
+  // faint glow in the brass and vermilion, all eased in by themeK
+  private keyLight!: THREE.DirectionalLight;
+  private fillLight!: THREE.HemisphereLight;
+  private rim = new THREE.DirectionalLight(palette.paper2, 0);
+  private lamp = new THREE.PointLight(new THREE.Color(palette.gold).lerp(new THREE.Color(palette.shu), 0.35), 0, 0, 2);
+  private mats!: ReturnType<typeof makeMaterials>;
+  private dark = false;
+  private themeK = 0;
   /** the opening shot, fitted to the space beside the headline */
   private heroShot: Shot | null = null;
 
@@ -93,16 +106,33 @@ export class Engine {
     const env = bakeStudio(this.renderer);
     this.scene.environment = env;
     this.scene.environmentIntensity = 1.0;
-    addLights(this.scene);
+    const lights = addLights(this.scene);
+    this.keyLight = lights.key;
+    this.fillLight = lights.fill;
+    // the rim rides with the camera, always behind and above the box
+    this.camera.add(this.rim);
+    this.rim.position.set(0, 60, -900);
+    this.scene.add(this.camera);
     this.shadows.push(...this.scene.children.filter((c) => (c as THREE.DirectionalLight).isDirectionalLight));
 
     const mats = makeMaterials();
+    this.mats = mats;
+    mats.shu.emissive.set(palette.shu);
+    mats.brassSatin.emissive.set(palette.gold);
+    mats.brassPolished.emissive.set(palette.gold);
     const b = buildBox(mats);
     this.boxRoot = b.root;
     this.parts = b.parts;
     this.crest = b.crest;
     this.meshes = b.meshes;
     this.scene.add(b.root);
+    // the lamp sits inside the box, so it only lights the inner faces and
+    // spills out as the panels open
+    this.lamp.position.set(0, 38, 0);
+    b.root.add(this.lamp);
+    this.dark = document.documentElement.dataset.theme === "dark";
+    this.themeK = this.dark ? 1 : 0;
+    window.addEventListener("themechange", this.onTheme);
 
     // soft contact shadow and a catcher for the panels' cast shadows
     const contact = new THREE.Mesh(
@@ -209,6 +239,28 @@ export class Engine {
     this.measure();
   };
 
+  private onTheme = () => {
+    this.dark = document.documentElement.dataset.theme === "dark";
+  };
+
+  /** ease the night lighting in or out; light mode is exactly as before */
+  private applyTheme(dt: number) {
+    this.themeK = lerp(this.themeK, this.dark ? 1 : 0, damp(3.5, dt));
+    const k = this.themeK;
+    const open = this.explodeNow;
+    // a slow breath, like a flame behind paper
+    const breath = this.reduced ? 1 : 0.92 + 0.08 * Math.sin(this.clock * 1.3);
+    this.keyLight.intensity = lerp(2.1, 1.6, k);
+    this.fillLight.intensity = lerp(0.55, 0.32, k);
+    this.scene.environmentIntensity = lerp(1.0, 0.8, k);
+    this.rim.intensity = 1.3 * k;
+    this.lamp.intensity = k * (1800 + 9000 * open) * breath;
+    this.mats.shu.emissiveIntensity = k * (0.06 + 0.08 * open) * breath;
+    const brass = k * (0.05 + 0.1 * open) * breath;
+    this.mats.brassSatin.emissiveIntensity = brass;
+    this.mats.brassPolished.emissiveIntensity = brass;
+  }
+
   private onPointer = (e: PointerEvent) => {
     this.pointer.set((e.clientX / window.innerWidth) * 2 - 1, (e.clientY / window.innerHeight) * 2 - 1);
   };
@@ -283,6 +335,7 @@ export class Engine {
         this.lastBeat = beat;
       }
     }
+    this.applyTheme(dt);
     // the dial turns with a quick spring, in clock time so it slows too
     const ck = damp(14, dt * s.timeScale);
     this.crestAngle = lerp(this.crestAngle, this.crestTarget, ck);
@@ -308,7 +361,9 @@ export class Engine {
       anchors.push({ id: p.id, x: (this._v.x * 0.5 + 0.5) * this.w, y: (-this._v.y * 0.5 + 0.5) * this.h, t: this.partT[p.id] ?? 0 });
     }
     this._v.set(s.target[0], s.target[1], s.target[2]).project(this.camera);
-    this.onFrame({ anchors, callouts: s.callouts, cx: (this._v.x * 0.5 + 0.5) * this.w, cy: (-this._v.y * 0.5 + 0.5) * this.h });
+    const glow = this.themeK * (0.55 + 0.45 * this.explodeNow) * (this.reduced ? 1 : 0.94 + 0.06 * Math.sin(this.clock * 1.3));
+    const r = (90 * Math.min(this.w, this.h)) / s.frame;
+    this.onFrame({ anchors, callouts: s.callouts, cx: (this._v.x * 0.5 + 0.5) * this.w, cy: (-this._v.y * 0.5 + 0.5) * this.h, glow, r });
   }
 
   /** if the frame rate drops under 40, step resolution down, then bloom, then shadows */
@@ -340,6 +395,7 @@ export class Engine {
     window.removeEventListener("resize", this.resize);
     window.removeEventListener("pointermove", this.onPointer);
     window.removeEventListener("deviceorientation", this.onTilt);
+    window.removeEventListener("themechange", this.onTheme);
     this.post.dispose();
     this.scene.traverse((o) => {
       const m = o as THREE.Mesh;

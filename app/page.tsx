@@ -1,3 +1,4 @@
+import ThemeToggle from "@/components/ThemeToggle";
 import Stage from "@/components/Stage";
 import PixelTrail from "@/components/PixelTrail";
 import { contact, projects, toolkit, type Project } from "@/lib/content";
@@ -20,8 +21,8 @@ const dither: Record<Project["accent"], string> = {
 
 // the pixel icons from the original cards, plus a blood drop for CAELUM
 function Icon({ n }: { n: string }) {
-  const ink = "#1E1A16";
-  const paper = "#FFFCF3";
+  const ink = "var(--ink)";
+  const paper = "var(--paper-2)";
   const cells: Record<string, [number, number, number, number, string][]> = {
     "01": [[0, 1, 6, 4, ink], [1, 2, 4, 1, paper], [1, 5, 1, 1, ink], [4, 5, 6, 4, ink], [5, 6, 4, 1, paper], [8, 4, 1, 1, ink]],
     "02": [[4, 1, 2, 8, ink], [1, 4, 8, 2, ink], [4, 2, 1, 1, paper]],
@@ -32,7 +33,7 @@ function Icon({ n }: { n: string }) {
   return (
     <svg width="20" height="20" viewBox="0 0 10 10" shapeRendering="crispEdges" aria-hidden="true">
       {cells[n].map(([x, y, w, h, f], i) => (
-        <rect key={i} x={x} y={y} width={w} height={h} fill={f} />
+        <rect key={i} x={x} y={y} width={w} height={h} style={{ fill: f }} />
       ))}
     </svg>
   );
@@ -64,9 +65,12 @@ export default function Home() {
             <a href="#resume">resume</a>
             <a href="#contact">contact</a>
           </nav>
-          <a className="hi" href="mailto:ongarokevin16@gmail.com">
-            say hi
-          </a>
+          <div className="bar-end">
+            <ThemeToggle />
+            <a className="hi" href="mailto:ongarokevin16@gmail.com">
+              say hi
+            </a>
+          </div>
         </header>
 
         <main id="top">
@@ -91,10 +95,10 @@ export default function Home() {
               </div>
               <p className="aside-line enter enter-4">
                 <svg width="16" height="16" viewBox="0 0 8 8" shapeRendering="crispEdges" aria-hidden="true">
-                  <rect x="1" y="1" width="6" height="6" fill="#E0A32E" />
-                  <rect x="2" y="2" width="4" height="1" fill="#1E1A16" />
-                  <rect x="2" y="4" width="4" height="1" fill="#1E1A16" />
-                  <rect x="2" y="6" width="3" height="1" fill="#1E1A16" />
+                  <rect x="1" y="1" width="6" height="6" style={{ fill: "var(--gold)" }} />
+                  <rect x="2" y="2" width="4" height="1" style={{ fill: "var(--ink)" }} />
+                  <rect x="2" y="4" width="4" height="1" style={{ fill: "var(--ink)" }} />
+                  <rect x="2" y="6" width="3" height="1" style={{ fill: "var(--ink)" }} />
                 </svg>
                 yes, i really did build a CLI library system for fun
               </p>
@@ -135,14 +139,14 @@ export default function Home() {
                 </div>
                 <div className="dlg-body">
                   <svg width="28" height="28" viewBox="0 0 14 14" shapeRendering="crispEdges" aria-hidden="true">
-                    <rect x="2" y="4" width="8" height="7" fill="#1E1A16" />
-                    <rect x="3" y="5" width="6" height="5" fill="#FFFCF3" />
-                    <rect x="10" y="6" width="2" height="1" fill="#1E1A16" />
-                    <rect x="12" y="7" width="1" height="2" fill="#1E1A16" />
-                    <rect x="10" y="9" width="2" height="1" fill="#1E1A16" />
-                    <rect x="4" y="1" width="1" height="2" fill="#D9502E" />
-                    <rect x="7" y="1" width="1" height="2" fill="#D9502E" />
-                    <rect x="2" y="11" width="8" height="1" fill="#1E1A16" />
+                    <rect x="2" y="4" width="8" height="7" style={{ fill: "var(--ink)" }} />
+                    <rect x="3" y="5" width="6" height="5" style={{ fill: "var(--paper-2)" }} />
+                    <rect x="10" y="6" width="2" height="1" style={{ fill: "var(--ink)" }} />
+                    <rect x="12" y="7" width="1" height="2" style={{ fill: "var(--ink)" }} />
+                    <rect x="10" y="9" width="2" height="1" style={{ fill: "var(--ink)" }} />
+                    <rect x="4" y="1" width="1" height="2" style={{ fill: "var(--shu)" }} />
+                    <rect x="7" y="1" width="1" height="2" style={{ fill: "var(--shu)" }} />
+                    <rect x="2" y="11" width="8" height="1" style={{ fill: "var(--ink)" }} />
                   </svg>
                   <p>
                     currently: renaming variables until they finally make sense

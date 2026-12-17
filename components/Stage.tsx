@@ -21,6 +21,7 @@ export default function Stage() {
   const lineRefs = useRef<(SVGLineElement | null)[]>([]);
   const dotRefs = useRef<(SVGCircleElement | null)[]>([]);
   const ringRef = useRef<SVGCircleElement>(null);
+  const lanternRef = useRef<HTMLDivElement>(null);
   const holdState = useRef({ down: false, p: 0, openUntil: 0, done: false });
 
   const [ready, setReady] = useState(false);
@@ -118,6 +119,15 @@ export default function Stage() {
 
   // ---- callouts: two columns either side of the box, with leader lines ----
   function placeCallouts(f: FrameInfo) {
+    // dark mode: the box is a small lantern, so a warm halo follows it
+    const lan = lanternRef.current;
+    if (lan) {
+      const size = Math.max(f.r * 7, 360);
+      lan.style.width = `${size.toFixed(0)}px`;
+      lan.style.height = `${size.toFixed(0)}px`;
+      lan.style.transform = `translate(${(f.cx - size / 2).toFixed(1)}px, ${(f.cy - size / 2).toFixed(1)}px)`;
+      lan.style.opacity = f.glow.toFixed(3);
+    }
     const W = window.innerWidth;
     const H = window.innerHeight;
     const narrow = W < 920;
@@ -201,6 +211,7 @@ export default function Stage() {
 
   return (
     <>
+      <div ref={lanternRef} className="lantern" aria-hidden="true" />
       <div className={`stage${ready ? " ready" : ""}`} aria-hidden="true">
         <canvas ref={canvasRef} />
       </div>
