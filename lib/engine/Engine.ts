@@ -11,6 +11,8 @@ export type FrameInfo = {
   anchors: Anchor[]; callouts: number; cx: number; cy: number;
   /** dark mode only: how strongly the box lights the page (0..1), and its size on screen */
   glow: number; r: number;
+  /** 0 before the box has appeared → 1 on stage */
+  show: number;
 };
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -30,8 +32,12 @@ function blendShots(a: Shot, b: Shot, t: number): Shot {
     // slow motion blends in log space so it eases in and out evenly
     timeScale: Math.exp(lerp(Math.log(a.timeScale), Math.log(b.timeScale), t)),
     callouts: lerp(a.callouts, b.callouts, t),
+    show: lerp(a.show, b.show, t),
   };
 }
+
+const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
+const easeOutCubic = (x: number) => 1 - Math.pow(1 - x, 3);
 
 export class Engine {
   onFrame: ((f: FrameInfo) => void) | null = null;
@@ -58,8 +64,6 @@ export class Engine {
   private mats!: ReturnType<typeof makeMaterials>;
   private dark = false;
   private themeK = 0;
-  /** the opening shot, fitted to the space beside the headline */
-  private heroShot: Shot | null = null;
 
   private cuePos: number[] = [];
   private shot: Shot;
@@ -172,41 +176,11 @@ export class Engine {
       const top = r.top + window.scrollY;
       return top + c.at * r.height - vh * 0.5;
     });
-    this.fitHero();
     // keep the list monotonic even if a section is hidden
     for (let i = 1; i < this.cuePos.length; i++) this.cuePos[i] = Math.max(this.cuePos[i], this.cuePos[i - 1] + 1);
   };
 
-  /**
-   * The opening shot sits in whatever space is left beside the headline, so
-   * the box never covers the words. On a narrow screen the hero copy is
-   * pushed down by CSS and the box sits above it instead.
-   */
-  private fitHero() {
-    const w = window.innerWidth;
-    const h = window.innerHeight;
-    const copy = document.querySelector(".hero-copy");
-    if (!copy || w <= 920) {
-      this.heroShot = null;
-      return;
-    }
-    const r = copy.getBoundingClientRect();
-    const left = r.right + 32; // a clear gap after the longest line
-    const right = w - 24;
-    const free = Math.max(right - left, 160);
-    // the closed box is about 160 mm across on screen at this angle, with
-    // room for the pointer sway; fit it to 88% of the free width
-    const short = Math.min(w, h);
-    const frame = Math.min(Math.max(cues[0].shot.frame, (160 * short) / (free * 0.88)), 600);
-    const centre = left + free / 2;
-    this.heroShot = { ...cues[0].shot, frame, offsetX: centre / w - 0.5, offsetY: 0 };
-  }
-
   private shotAt(i: number, aspect: number): Shot {
-    if (i === 0) {
-      if (this.heroShot) return this.heroShot;
-      if (window.innerWidth <= 920) return adaptShot(cues[0], 0.5);
-    }
     return adaptShot(cues[i], aspect);
   }
 
@@ -315,6 +289,7 @@ export class Engine {
     s.timeScale = this.reduced ? 1 : lerp(s.timeScale, target.timeScale, k);
     s.callouts = lerp(s.callouts, target.callouts, damp(8, dt));
     s.explode = target.explode;
+    s.show = lerp(s.show, target.show, damp(this.reduced ? 12 : 3.2, dt));
     this.pointerSmooth.lerp(this.pointer, damp(3, dt));
 
     // explode: scroll or hold, whichever is further open
@@ -324,9 +299,15 @@ export class Engine {
 
     // one clock drives the pulse; slow motion is one multiply
     this.clock += dt * s.timeScale;
+    // the entrance: until the visitor reaches the projects the box isn't
+    // there; then it rises into place with a half turn and settles
+    const e = this.reduced ? 0 : 1 - easeOutCubic(clamp01(s.show));
+    this.boxRoot.position.y = e * -90;
+    this.boxRoot.rotation.y = e * 1.4;
+    this.boxRoot.scale.setScalar(1 - 0.25 * e);
     if (!this.reduced) {
-      this.boxRoot.position.y = Math.sin(this.clock * 0.9) * 1.1;
-      this.boxRoot.rotation.y = Math.sin(this.clock * 0.33) * 0.035;
+      this.boxRoot.position.y += Math.sin(this.clock * 0.9) * 1.1;
+      this.boxRoot.rotation.y += Math.sin(this.clock * 0.33) * 0.035;
       const beat = Math.floor(this.clock / 2.6);
       if (beat !== this.lastBeat) {
         if (this.lastBeat >= 0) {
@@ -345,7 +326,8 @@ export class Engine {
     this.scene.environmentRotation.set(this.pointerSmooth.y * 0.45 + this.tilt.y * 0.3, -this.pointerSmooth.x * 0.8 - this.tilt.x * 0.6, 0);
 
     this.applyShot(s);
-    this.post.render(this.scene, this.camera, this.clock);
+    // nothing to draw before the box arrives
+    if (s.show > 0.01) this.post.render(this.scene, this.camera, this.clock);
     this.report(s);
     this.adapt(dt);
   };
@@ -361,9 +343,9 @@ export class Engine {
       anchors.push({ id: p.id, x: (this._v.x * 0.5 + 0.5) * this.w, y: (-this._v.y * 0.5 + 0.5) * this.h, t: this.partT[p.id] ?? 0 });
     }
     this._v.set(s.target[0], s.target[1], s.target[2]).project(this.camera);
-    const glow = this.themeK * (0.55 + 0.45 * this.explodeNow) * (this.reduced ? 1 : 0.94 + 0.06 * Math.sin(this.clock * 1.3));
+    const glow = this.themeK * s.show * (0.55 + 0.45 * this.explodeNow) * (this.reduced ? 1 : 0.94 + 0.06 * Math.sin(this.clock * 1.3));
     const r = (90 * Math.min(this.w, this.h)) / s.frame;
-    this.onFrame({ anchors, callouts: s.callouts, cx: (this._v.x * 0.5 + 0.5) * this.w, cy: (-this._v.y * 0.5 + 0.5) * this.h, glow, r });
+    this.onFrame({ anchors, callouts: s.callouts, cx: (this._v.x * 0.5 + 0.5) * this.w, cy: (-this._v.y * 0.5 + 0.5) * this.h, glow, r, show: s.show });
   }
 
   /** if the frame rate drops under 40, step resolution down, then bloom, then shadows */

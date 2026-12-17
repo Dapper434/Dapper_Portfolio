@@ -22,6 +22,7 @@ export default function Stage() {
   const dotRefs = useRef<(SVGCircleElement | null)[]>([]);
   const ringRef = useRef<SVGCircleElement>(null);
   const lanternRef = useRef<HTMLDivElement>(null);
+  const ctlRef = useRef<HTMLDivElement>(null);
   const holdState = useRef({ down: false, p: 0, openUntil: 0, done: false });
 
   const [ready, setReady] = useState(false);
@@ -128,6 +129,10 @@ export default function Stage() {
       lan.style.transform = `translate(${(f.cx - size / 2).toFixed(1)}px, ${(f.cy - size / 2).toFixed(1)}px)`;
       lan.style.opacity = f.glow.toFixed(3);
     }
+    // the box stays out of sight until the visitor nears the projects
+    const cv = canvasRef.current;
+    if (cv) cv.style.opacity = clamp01(f.show * 1.6).toFixed(3);
+    ctlRef.current?.classList.toggle("away", f.show < 0.6);
     const W = window.innerWidth;
     const H = window.innerHeight;
     const narrow = W < 920;
@@ -215,11 +220,6 @@ export default function Stage() {
       <div className={`stage${ready ? " ready" : ""}`} aria-hidden="true">
         <canvas ref={canvasRef} />
       </div>
-      {!ready && !failed && (
-        <div className="loader" aria-hidden="true">
-          <i /> OPENING THE BOX
-        </div>
-      )}
 
       {!failed && (
         <div className="callouts">
@@ -249,7 +249,7 @@ export default function Stage() {
         </div>
       )}
 
-      <div className="box-ctl" hidden={!ready}>
+      <div ref={ctlRef} className="box-ctl away" hidden={!ready}>
         <button
           type="button"
           className={`ctl hold${opened ? " done" : ""}`}

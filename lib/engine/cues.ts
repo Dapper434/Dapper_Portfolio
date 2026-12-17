@@ -17,21 +17,26 @@ export type Shot = {
   explode: number; // 0 closed → 1 every panel out
   timeScale: number; // 1 normal, 1/12 slow motion
   callouts: number; // 0 hidden → 1 shown
+  show: number; // 0 the box is not there yet → 1 on stage
 };
 
 export type Cue = { el: string; at: number; shot: Shot; phone?: Partial<Shot> };
 
 const base: Shot = {
   frame: 215, az: 34, el: 24, offsetX: 0.21, offsetY: 0.0,
-  target: [0, 32, 0], explode: 0, timeScale: 1, callouts: 0,
+  target: [0, 32, 0], explode: 0, timeScale: 1, callouts: 0, show: 1,
 };
 
+// the close-up on the brass dial, where the box makes its entrance
+const dial: Shot = { ...base, frame: 190, az: 16, el: 56, offsetX: 0.22, target: [0, 60, 0], timeScale: 1 / 12 };
+
 export const cues: Cue[] = [
-  // hero: the whole box, three-quarter view, sitting to the right of the headline
-  { el: "hero", at: 0.5, shot: { ...base }, phone: { offsetY: 0.24, frame: 230 } },
-  // close-up: down onto the brass dial, in slow motion
-  { el: "about", at: 0.3, shot: { ...base, frame: 190, az: 16, el: 56, offsetX: -0.23, target: [0, 60, 0], timeScale: 1 / 12 } },
-  { el: "about", at: 0.85, shot: { ...base, frame: 165, az: 40, el: 64, offsetX: -0.23, target: [0, 60, 0], timeScale: 1 / 12 } },
+  // hero and about are the original page: no box yet
+  { el: "hero", at: 0.5, shot: { ...dial, az: -70, frame: 300, show: 0, timeScale: 1 } },
+  { el: "about", at: 0.9, shot: { ...dial, az: -70, frame: 300, show: 0, timeScale: 1 } },
+  // the reveal: the box turns in and settles on the dial, in slow motion
+  { el: "work-intro", at: 0.5, shot: dial, phone: { frame: 230 } },
+  { el: "work-intro", at: 0.95, shot: { ...dial, frame: 165, az: 40, el: 64 }, phone: { frame: 200 } },
   // apart: each project section slides out one panel
   { el: "work-steps", at: 0.0, shot: { ...base, frame: 240, az: 30, el: 26, offsetX: 0.22, target: [0, 34, 0], callouts: 1 }, phone: { offsetY: 0.28, frame: 300 } },
   { el: "work-steps", at: 1.0, shot: { ...base, frame: 365, az: 62, el: 30, offsetX: 0.25, target: [0, 40, 0], explode: 1, callouts: 1 }, phone: { offsetY: 0.3, frame: 470 } },
@@ -44,8 +49,7 @@ export const cues: Cue[] = [
 
 /**
  * A phone in portrait has no room beside the text, so the box moves into
- * the upper part of the screen (or the lower part in the hero) and gets a
- * little smaller.
+ * the upper part of the screen and gets a little smaller.
  */
 export function adaptShot(c: Cue, aspect: number): Shot {
   if (aspect >= 0.95) return c.shot;

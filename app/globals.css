@@ -782,34 +782,11 @@ h1{
 .sub{color:var(--ink-3); font-size:0.9375rem;}
 .prose-line{max-width:52ch; color:var(--ink-2); font-size:1.0625rem;}
 
-/* sections are tall on purpose: scrolling through them moves the camera */
-.hero{
-  display:block;
-  min-height:calc(100vh - 96px);
-  padding:var(--s6) 0 var(--s7);
-}
-.hero-copy{max-width:560px;}
-.scroll-cue{
-  position:absolute;
-  left:0;
-  bottom:var(--s4);
-  color:var(--ink-3);
-}
-.sun-layer{
-  position:absolute;
-  top:0; left:0; right:0;
-  height:100vh;
-  z-index:0;
-  pointer-events:none;
-  overflow:hidden;
-}
-body{position:relative;}
-.sun{top:14vh; right:auto; left:calc(71% - 210px); width:420px; height:420px; opacity:0.42; z-index:0;}
-
-#about{min-height:125vh; display:flex; align-items:center;}
-#about .dialogue{margin-top:var(--s5);}
-
+/* sections after the about are tall on purpose: scrolling moves the camera.
+   the hero and about are the original page, the box appears after them */
 #work{padding-bottom:0;}
+/* the reveal: the box arrives beside this heading */
+#work-intro{min-height:100vh; display:flex; flex-direction:column; justify-content:center;}
 #work-steps{margin-top:var(--s4);}
 .step{
   min-height:82vh;
@@ -885,6 +862,8 @@ body{position:relative;}
   transition:opacity 0.3s steps(3);
 }
 .box-ctl[hidden]{display:none;}
+.box-ctl{transition:opacity .5s ease;}
+.box-ctl.away{opacity:0; pointer-events:none;}
 .ctl{
   display:flex;
   align-items:center;
@@ -930,11 +909,9 @@ body{position:relative;}
     padding:var(--s3);
     border:1px solid var(--rule);
   }
-  .hero{padding-top:44vh;}
-  .sun{left:calc(50% - 130px); top:8vh; width:260px; height:260px;}
-  .hero-copy{max-width:none;}
-  .scroll-cue{display:none;}
-  #about, #toolkit, #contact{align-items:flex-end; padding-bottom:var(--s6);}
+  /* the heading sits under the box on its own, so the box shows in full */
+  #work-intro.plate{justify-content:flex-end; background:none; border:none; padding:0 0 var(--s6);}
+  #toolkit, #contact{align-items:flex-end; padding-bottom:var(--s6);}
   .step{align-items:flex-end; padding-bottom:var(--s5);}
   .step .proj{width:100%;}
   #toolkit .inventory{grid-template-columns:repeat(2, 1fr);}

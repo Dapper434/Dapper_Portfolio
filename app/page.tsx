@@ -43,10 +43,6 @@ export default function Home() {
   return (
     <>
       <div className="grain" aria-hidden="true" />
-      {/* the persimmon sun sits behind the box, so it lives under the canvas */}
-      <div className="sun-layer" aria-hidden="true">
-        <div className="sun dither-shu" />
-      </div>
       <Stage />
       <PixelTrail />
 
@@ -74,9 +70,10 @@ export default function Home() {
         </header>
 
         <main id="top">
-          {/* ================= hero: the whole box ================= */}
+          {/* ================= hero: the original page, no box yet ================= */}
           <section className="hero" id="hero">
-            <div className="hero-copy plate">
+            <div className="sun dither-shu" aria-hidden="true" />
+            <div className="hero-copy">
               <h1 className="enter enter-1">
                 Good software should feel <span className="pixel-mark">inevitable.</span> That&apos;s what I build.
               </h1>
@@ -103,67 +100,61 @@ export default function Home() {
                 yes, i really did build a CLI library system for fun
               </p>
             </div>
-            <p className="scroll-cue bit enter enter-4" aria-hidden="true">
-              SCROLL TO OPEN THE BOX ▾
-            </p>
-          </section>
-
-          {/* ================= about: close on the brass crest ================= */}
-          <section className="band side-right" id="about">
-            <div className="col plate">
-              <h2 className="h2" data-reveal>
-                <em>PROFILE</em>a little about me
-              </h2>
-              <div className="prose" data-reveal>
+            <div className="dialogue enter enter-3">
+              <div className="dlg-bar">
+                <span className="bit">STATUS</span>
+                <span className="dlg-dots" aria-hidden="true">
+                  <i />
+                  <i />
+                  <i />
+                </span>
+              </div>
+              <div className="dlg-body">
+                <svg width="28" height="28" viewBox="0 0 14 14" shapeRendering="crispEdges" aria-hidden="true">
+                  <rect x="2" y="4" width="8" height="7" style={{ fill: "var(--ink)" }} />
+                  <rect x="3" y="5" width="6" height="5" style={{ fill: "var(--paper-2)" }} />
+                  <rect x="10" y="6" width="2" height="1" style={{ fill: "var(--ink)" }} />
+                  <rect x="12" y="7" width="1" height="2" style={{ fill: "var(--ink)" }} />
+                  <rect x="10" y="9" width="2" height="1" style={{ fill: "var(--ink)" }} />
+                  <rect x="4" y="1" width="1" height="2" style={{ fill: "var(--shu)" }} />
+                  <rect x="7" y="1" width="1" height="2" style={{ fill: "var(--shu)" }} />
+                  <rect x="2" y="11" width="8" height="1" style={{ fill: "var(--ink)" }} />
+                </svg>
                 <p>
-                  Software Engineer with a creativity-driven urge fueled by curiosity to discover and design functional
-                  systems. I&apos;m also a bibliophile, sports enthusiast and an e-sports gamer, which centers how I enhance
-                  my craft; sharp and stylish, aiming to solve problems in front of me.
-                </p>
-                <p>
-                  My expertise is in full-stack development, with firsthand experience shipping{" "}
-                  <strong>two hackathon-winning platforms</strong>, showcasing skill in Git workflows and a growing
-                  foundation in AI and Machine Learning. I bring the same care to a Row-Level security policy as I do to
-                  the API design around it.
+                  currently: renaming variables until they finally make sense
+                  <span className="caret" aria-hidden="true" />
                 </p>
               </div>
-
-              <div className="dialogue" data-reveal>
-                <div className="dlg-bar">
-                  <span className="bit">STATUS</span>
-                  <span className="dlg-dots" aria-hidden="true">
-                    <i />
-                    <i />
-                    <i />
-                  </span>
-                </div>
-                <div className="dlg-body">
-                  <svg width="28" height="28" viewBox="0 0 14 14" shapeRendering="crispEdges" aria-hidden="true">
-                    <rect x="2" y="4" width="8" height="7" style={{ fill: "var(--ink)" }} />
-                    <rect x="3" y="5" width="6" height="5" style={{ fill: "var(--paper-2)" }} />
-                    <rect x="10" y="6" width="2" height="1" style={{ fill: "var(--ink)" }} />
-                    <rect x="12" y="7" width="1" height="2" style={{ fill: "var(--ink)" }} />
-                    <rect x="10" y="9" width="2" height="1" style={{ fill: "var(--ink)" }} />
-                    <rect x="4" y="1" width="1" height="2" style={{ fill: "var(--shu)" }} />
-                    <rect x="7" y="1" width="1" height="2" style={{ fill: "var(--shu)" }} />
-                    <rect x="2" y="11" width="8" height="1" style={{ fill: "var(--ink)" }} />
-                  </svg>
-                  <p>
-                    currently: renaming variables until they finally make sense
-                    <span className="caret" aria-hidden="true" />
-                  </p>
-                </div>
-                <div className="dlg-foot">
-                  <span className="bit">NAIROBI</span>
-                  <span className="bit">UTC+3</span>
-                </div>
+              <div className="dlg-foot">
+                <span className="bit">NAIROBI</span>
+                <span className="bit">UTC+3</span>
               </div>
             </div>
           </section>
 
-          {/* ================= work: one panel per project ================= */}
+          {/* ================= about: still the original page ================= */}
+          <section className="band split" id="about">
+            <h2 data-reveal>
+              <em>PROFILE</em>a little about me
+            </h2>
+            <div className="prose" data-reveal>
+              <p>
+                Software Engineer with a creativity-driven urge fueled by curiosity to discover and design functional
+                systems. I&apos;m also a bibliophile, sports enthusiast and an e-sports gamer, which centers how I enhance
+                my craft; sharp and stylish, aiming to solve problems in front of me.
+              </p>
+              <p>
+                My expertise is in full-stack development, with firsthand experience shipping{" "}
+                <strong>two hackathon-winning platforms</strong>, showcasing skill in Git workflows and a growing
+                foundation in AI and Machine Learning. I bring the same care to a Row-Level security policy as I do to
+                the API design around it.
+              </p>
+            </div>
+          </section>
+
+          {/* ================= work: the box appears here ================= */}
           <section className="band" id="work">
-            <div className="col plate">
+            <div className="col plate" id="work-intro">
               <h2 className="h2" data-reveal>
                 <em>SELECT</em>stuff i&apos;ve actually shipped
               </h2>
