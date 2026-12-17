@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef } from "react";
 
-// Mockup: the hero's persimmon sun sets as you scroll. It sinks toward a
+// The hero's persimmon sun sets as you scroll. It sinks toward a
 // pixel horizon and slips behind it just as the puzzle box rises in, so the
 // box takes the sun's place.
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));

@@ -930,7 +930,7 @@ h1{
   .stage canvas{transition:none;}
 }
 
-/* ---------- mockup: the setting sun ---------- */
+/* ---------- the setting sun ---------- */
 /* the headline comes in one line at a time */
 h1.lines{max-width:none;}
 h1.lines .ln{display:block; overflow:hidden; padding-bottom:0.1em; margin-bottom:-0.1em;}
@@ -955,7 +955,7 @@ h1.lines .ln > span{display:inline-block; transform:translateY(110%); animation:
   background-size:8px 2px;
 }
 @media (max-width:920px){
-  .sunset-sun{width:200px; height:200px; top:104px; right:calc(var(--s2) - 56px); opacity:calc(0.38 + var(--set, 0) * 0.3);}
+  .sunset-sun{width:200px; height:200px; top:104px; right:calc(var(--s2) - 56px); opacity:calc(0.38 - var(--set, 0) * 0.2);}
   .sunset-sky{height:70vh;} .sunset-horizon{top:70vh;}
 }
 @media (prefers-reduced-motion: reduce){
