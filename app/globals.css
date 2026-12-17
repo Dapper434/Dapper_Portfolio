@@ -42,7 +42,9 @@
 
 html{
   scroll-behavior:smooth;
-  overflow-x:hidden;
+  /* clip, not hidden: hidden would make <html> a scroll container and
+     break the fixed canvas and position:sticky */
+  overflow-x:clip;
 }
 
 body{
@@ -53,7 +55,7 @@ body{
   font-size:17px;
   line-height:1.8;
   -webkit-font-smoothing:antialiased;
-  overflow-x:hidden;
+  overflow-x:clip;
 }
 
 a{color:inherit; text-decoration:none;}
@@ -100,6 +102,14 @@ img, svg{display:block;}
   background-size:var(--s1) var(--s1);
   background-position:0 0, var(--u) var(--u);
 }
+.dither-shu-deep{
+  background-color:var(--shu-wash);
+  background-image:
+    linear-gradient(45deg, var(--shu-deep) 25%, transparent 25%, transparent 75%, var(--shu-deep) 75%),
+    linear-gradient(45deg, var(--shu-deep) 25%, transparent 25%, transparent 75%, var(--shu-deep) 75%);
+  background-size:var(--s1) var(--s1);
+  background-position:0 0, var(--u) var(--u);
+}
 .dither-gold{
   background-color:var(--gold-wash);
   background-image:
@@ -126,7 +136,7 @@ img, svg{display:block;}
 #pixel-trail{
   position:fixed;
   inset:0;
-  z-index:1;
+  z-index:2;
   pointer-events:none;
 }
 
@@ -138,7 +148,7 @@ img, svg{display:block;}
   height:100vh;
   display:flex;
   align-items:center;
-  z-index:3;
+  z-index:4;
   pointer-events:none;
 }
 .rail span{
@@ -154,7 +164,7 @@ img, svg{display:block;}
 /* ---------- shell ---------- */
 .shell{
   position:relative;
-  z-index:2;
+  z-index:3;
   max-width:var(--shell);
   margin:0 auto;
   padding:0 var(--s3);
@@ -454,10 +464,11 @@ h1{
   transition:transform 0.12s steps(2), box-shadow 0.12s steps(2);
 }
 .proj:hover{ transform:translate(-3px,-3px); }
-.proj-1:hover{ box-shadow:11px 11px 0 var(--shu); }
-.proj-2:hover{ box-shadow:11px 11px 0 var(--ai); }
-.proj-3:hover{ box-shadow:11px 11px 0 var(--gold); }
-.proj-4:hover{ box-shadow:11px 11px 0 var(--ink-3); }
+.accent-shu:hover{ box-shadow:11px 11px 0 var(--shu); }
+.accent-ai:hover{ box-shadow:11px 11px 0 var(--ai); }
+.accent-gold:hover{ box-shadow:11px 11px 0 var(--gold); }
+.accent-ink:hover{ box-shadow:11px 11px 0 var(--ink-3); }
+.accent-shu-deep:hover{ box-shadow:11px 11px 0 var(--shu-deep); }
 
 .proj-top{
   display:flex;
@@ -499,9 +510,10 @@ h1{
   font-size:10px;
   color:var(--shu);
 }
-.proj-2 .open{color:var(--ai);}
-.proj-3 .open{color:var(--gold);}
-.proj-4 .open{color:var(--ink-3);}
+.accent-ai .open{color:var(--ai);}
+.accent-gold .open{color:var(--gold);}
+.accent-ink .open{color:var(--ink-3);}
+.accent-shu-deep .open{color:var(--shu-deep);}
 .tag{
   display:inline-block;
   font-family:'Silkscreen', monospace;
@@ -628,4 +640,236 @@ h1{
   .enter{opacity:1; animation:none;}
   .caret{animation:none;}
   .hi:hover, .btn:hover, .btn-light:hover, .proj:hover{transform:none;}
+}
+
+/* ============================================================
+   the puzzle box
+   one fixed canvas behind the page; the sections below are the
+   camera script. text keeps to one column, the box takes the other.
+   ============================================================ */
+
+.stage{
+  position:fixed;
+  inset:0;
+  z-index:1;
+  pointer-events:none;
+}
+.stage canvas{
+  display:block;
+  width:100%;
+  height:100%;
+  opacity:0;
+  transition:opacity 0.6s steps(6);
+}
+.stage.ready canvas{opacity:1;}
+
+.loader{
+  position:fixed;
+  right:var(--s4);
+  bottom:var(--s4);
+  z-index:5;
+  display:flex;
+  align-items:center;
+  gap:var(--s1);
+  font-family:'Silkscreen', monospace;
+  font-size:10px;
+  color:var(--ink-3);
+  transition:opacity 0.4s steps(4);
+}
+.loader i{width:var(--s1); height:var(--s1); background:var(--shu); animation:blink 0.8s steps(1) infinite;}
+.stage.ready ~ .loader, .loader.gone{opacity:0; pointer-events:none;}
+
+/* columns: copy on one side, the box on the other */
+.col{max-width:520px; position:relative;}
+.side-right .col{margin-left:auto;}
+
+.h2{
+  font-weight:900;
+  font-size:1.625rem;
+  line-height:1.25;
+  letter-spacing:-0.02em;
+  margin-bottom:var(--s3);
+}
+.h2 em{
+  display:block;
+  font-style:normal;
+  font-family:'Silkscreen', monospace;
+  font-size:10px;
+  font-weight:400;
+  color:var(--shu);
+  margin-bottom:var(--s1);
+}
+.sub{color:var(--ink-3); font-size:0.9375rem;}
+.prose-line{max-width:52ch; color:var(--ink-2); font-size:1.0625rem;}
+
+/* sections are tall on purpose: scrolling through them moves the camera */
+.hero{
+  display:block;
+  min-height:calc(100vh - 96px);
+  padding:var(--s6) 0 var(--s7);
+}
+.hero-copy{max-width:560px;}
+.scroll-cue{
+  position:absolute;
+  left:0;
+  bottom:var(--s4);
+  color:var(--ink-3);
+}
+.sun-layer{
+  position:absolute;
+  top:0; left:0; right:0;
+  height:100vh;
+  z-index:0;
+  pointer-events:none;
+  overflow:hidden;
+}
+body{position:relative;}
+.sun{top:14vh; right:auto; left:calc(71% - 210px); width:420px; height:420px; opacity:0.42; z-index:0;}
+
+#about{min-height:125vh; display:flex; align-items:center;}
+#about .dialogue{margin-top:var(--s5);}
+
+#work{padding-bottom:0;}
+#work-steps{margin-top:var(--s4);}
+.step{
+  min-height:82vh;
+  display:flex;
+  align-items:center;
+}
+.step .proj{width:min(460px, 100%);}
+
+#toolkit{min-height:120vh; display:flex; align-items:center;}
+#toolkit .inventory{grid-template-columns:repeat(3, 1fr);}
+#toolkit .inv-cell:nth-child(5n){border-right:1px solid var(--rule);}
+#toolkit .inv-cell:nth-child(3n){border-right:none;}
+#toolkit .inv-cell:nth-last-child(-n+5){border-bottom:1px solid var(--rule);}
+#toolkit .inv-cell:nth-last-child(-n+2){border-bottom:none;}
+
+/* the box closes above the résumé band */
+#resume{min-height:110vh; display:flex; align-items:flex-end; padding-bottom:18vh;}
+#resume .resume{width:100%;}
+
+#contact{min-height:95vh; display:flex; align-items:center;}
+
+/* text reveals are driven by scroll position, not observers */
+[data-reveal]{will-change:opacity, transform;}
+.js-reveal [data-reveal]{opacity:0; transform:translateY(12px);}
+
+/* ---------- callouts: two columns with leader lines ---------- */
+.callouts{
+  position:fixed;
+  inset:0;
+  z-index:2;
+  pointer-events:none;
+}
+.callouts svg{position:absolute; inset:0; width:100%; height:100%; overflow:visible;}
+.callouts line{stroke:var(--ink); stroke-width:1; shape-rendering:crispEdges;}
+.callouts circle{fill:var(--paper-2); stroke:var(--ink); stroke-width:1.5;}
+.callout{
+  position:absolute;
+  left:0;
+  top:0;
+  display:flex;
+  align-items:center;
+  gap:var(--s1);
+  padding:7px var(--s1) 5px;
+  border:2px solid var(--ink);
+  background:var(--paper-2);
+  box-shadow:var(--u) var(--u) 0 var(--rule);
+  font-family:'Silkscreen', monospace;
+  font-size:10px;
+  line-height:1;
+  color:var(--ink);
+  white-space:nowrap;
+  opacity:0;
+  pointer-events:auto;
+  will-change:transform, opacity;
+}
+.callout b{font-weight:400; color:#fff; padding:3px 4px 2px; background:var(--shu);}
+.callout.accent-ai b{background:var(--ai);}
+.callout.accent-gold b{background:var(--gold); color:var(--ink);}
+.callout.accent-ink b{background:var(--ink);}
+.callout.accent-shu-deep b{background:var(--shu-deep);}
+.callout:hover{background:var(--gold-wash);}
+.callout .nm{padding-right:2px;}
+
+/* ---------- box controls ---------- */
+.box-ctl{
+  position:fixed;
+  right:var(--s3);
+  bottom:var(--s3);
+  z-index:5;
+  display:flex;
+  align-items:center;
+  gap:var(--s1);
+  transition:opacity 0.3s steps(3);
+}
+.box-ctl[hidden]{display:none;}
+.ctl{
+  display:flex;
+  align-items:center;
+  gap:var(--s1);
+  font-family:'Silkscreen', monospace;
+  font-size:10px;
+  line-height:1;
+  color:var(--ink);
+  background:var(--paper-2);
+  border:2px solid var(--ink);
+  padding:10px 12px 8px;
+  cursor:pointer;
+  box-shadow:var(--u) var(--u) 0 var(--ink);
+  user-select:none;
+  -webkit-user-select:none;
+  touch-action:none;
+}
+.ctl:hover{transform:translate(-1px,-1px); box-shadow:5px 5px 0 var(--ink);}
+.ctl[aria-pressed="true"]{background:var(--ai); color:#fff;}
+.ctl.hold{background:var(--shu); color:#fff; padding:6px 12px 6px 6px;}
+.ctl.hold.done{background:var(--gold); color:var(--ink);}
+.ring{width:26px; height:26px; transform:rotate(-90deg);}
+.ring circle{fill:none; stroke-width:3;}
+.ring .track{stroke:rgba(255,252,243,0.35);}
+.ring .fill{stroke:var(--paper-2); stroke-linecap:butt;}
+.ctl.hold.done .ring .fill{stroke:var(--ink);}
+
+.quality{
+  position:fixed;
+  left:var(--s3);
+  bottom:var(--s3);
+  z-index:5;
+  font-family:'Silkscreen', monospace;
+  font-size:9px;
+  color:var(--ink-3);
+  opacity:0.8;
+}
+
+/* ---------- smaller screens: the box sits above the copy ---------- */
+@media (max-width:920px){
+  .col, .side-right .col{max-width:none; margin-left:0;}
+  .plate{
+    background:rgba(245,240,227,0.88);
+    padding:var(--s3);
+    border:1px solid var(--rule);
+  }
+  .hero{padding-top:44vh;}
+  .sun{left:calc(50% - 130px); top:8vh; width:260px; height:260px;}
+  .hero-copy{max-width:none;}
+  .scroll-cue{display:none;}
+  #about, #toolkit, #contact{align-items:flex-end; padding-bottom:var(--s6);}
+  .step{align-items:flex-end; padding-bottom:var(--s5);}
+  .step .proj{width:100%;}
+  #toolkit .inventory{grid-template-columns:repeat(2, 1fr);}
+  #toolkit .inv-cell:nth-child(3n){border-right:1px solid var(--rule);}
+  #toolkit .inv-cell:nth-child(2n){border-right:none;}
+  #toolkit .inv-cell:nth-last-child(-n+2){border-bottom:none;}
+  .callout .nm{display:none;}
+  .callout{padding:5px;}
+  .box-ctl{right:var(--s2); bottom:var(--s2);}
+  .ctl:not(.hold){padding:10px 8px 8px;}
+  .ctl .long{display:none;}
+}
+
+@media (prefers-reduced-motion: reduce){
+  .js-reveal [data-reveal]{opacity:1; transform:none;}
+  .stage canvas{transition:none;}
 }

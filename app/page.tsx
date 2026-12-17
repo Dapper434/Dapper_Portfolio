@@ -1,0 +1,276 @@
+import Stage from "@/components/Stage";
+import PixelTrail from "@/components/PixelTrail";
+import { contact, projects, toolkit, type Project } from "@/lib/content";
+
+const panelName: Record<Project["panel"], string> = {
+  lid: "LID",
+  front: "FRONT",
+  right: "RIGHT SIDE",
+  back: "BACK",
+  left: "LEFT SIDE",
+};
+
+const dither: Record<Project["accent"], string> = {
+  shu: "dither-shu",
+  ai: "dither-ai",
+  gold: "dither-gold",
+  ink: "dither",
+  "shu-deep": "dither-shu-deep",
+};
+
+// the pixel icons from the original cards, plus a blood drop for CAELUM
+function Icon({ n }: { n: string }) {
+  const ink = "#1E1A16";
+  const paper = "#FFFCF3";
+  const cells: Record<string, [number, number, number, number, string][]> = {
+    "01": [[0, 1, 6, 4, ink], [1, 2, 4, 1, paper], [1, 5, 1, 1, ink], [4, 5, 6, 4, ink], [5, 6, 4, 1, paper], [8, 4, 1, 1, ink]],
+    "02": [[4, 1, 2, 8, ink], [1, 4, 8, 2, ink], [4, 2, 1, 1, paper]],
+    "03": [[1, 2, 8, 6, ink], [2, 3, 6, 4, paper], [3, 4, 4, 1, ink], [3, 6, 2, 1, ink]],
+    "04": [[1, 3, 8, 1, ink], [2, 4, 6, 4, ink], [3, 5, 4, 2, paper], [3, 1, 1, 2, ink], [6, 1, 1, 2, ink]],
+    "05": [[4, 1, 2, 1, ink], [3, 2, 4, 2, ink], [2, 4, 6, 4, ink], [3, 8, 4, 1, ink], [3, 5, 1, 2, paper]],
+  };
+  return (
+    <svg width="20" height="20" viewBox="0 0 10 10" shapeRendering="crispEdges" aria-hidden="true">
+      {cells[n].map(([x, y, w, h, f], i) => (
+        <rect key={i} x={x} y={y} width={w} height={h} fill={f} />
+      ))}
+    </svg>
+  );
+}
+
+export default function Home() {
+  return (
+    <>
+      <div className="grain" aria-hidden="true" />
+      {/* the persimmon sun sits behind the box, so it lives under the canvas */}
+      <div className="sun-layer" aria-hidden="true">
+        <div className="sun dither-shu" />
+      </div>
+      <Stage />
+      <PixelTrail />
+
+      <div className="rail" aria-hidden="true">
+        <span>NAIROBI / UTC+3 / OPEN FOR WORK</span>
+      </div>
+
+      <div className="shell">
+        <header className="bar">
+          <a className="mark" href="#top">
+            <i aria-hidden="true" /> kevin
+          </a>
+          <nav className="menu">
+            <a href="#about">about</a>
+            <a href="#work">work</a>
+            <a href="#resume">resume</a>
+            <a href="#contact">contact</a>
+          </nav>
+          <a className="hi" href="mailto:ongarokevin16@gmail.com">
+            say hi
+          </a>
+        </header>
+
+        <main id="top">
+          {/* ================= hero: the whole box ================= */}
+          <section className="hero" id="hero">
+            <div className="hero-copy plate">
+              <h1 className="enter enter-1">
+                Good software should feel <span className="pixel-mark">inevitable.</span> That&apos;s what I build.
+              </h1>
+              <p className="lede enter enter-2">I turn 2am ideas into things that actually work.</p>
+              <p className="note enter enter-2">
+                Full-stack developer based in Nairobi, obsessed with crafting clean, efficient code and pushing the
+                boundaries of what is possible with web technology. Powered by curiosity and chaotic ambition.
+              </p>
+              <div className="acts enter enter-3">
+                <a className="btn" href={`mailto:${contact.email}`}>
+                  let&apos;s build something
+                </a>
+                <a className="btn-quiet" href="#work">
+                  peek at the work
+                </a>
+              </div>
+              <p className="aside-line enter enter-4">
+                <svg width="16" height="16" viewBox="0 0 8 8" shapeRendering="crispEdges" aria-hidden="true">
+                  <rect x="1" y="1" width="6" height="6" fill="#E0A32E" />
+                  <rect x="2" y="2" width="4" height="1" fill="#1E1A16" />
+                  <rect x="2" y="4" width="4" height="1" fill="#1E1A16" />
+                  <rect x="2" y="6" width="3" height="1" fill="#1E1A16" />
+                </svg>
+                yes, i really did build a CLI library system for fun
+              </p>
+            </div>
+            <p className="scroll-cue bit enter enter-4" aria-hidden="true">
+              SCROLL TO OPEN THE BOX ▾
+            </p>
+          </section>
+
+          {/* ================= about: close on the brass crest ================= */}
+          <section className="band side-right" id="about">
+            <div className="col plate">
+              <h2 className="h2" data-reveal>
+                <em>PROFILE</em>a little about me
+              </h2>
+              <div className="prose" data-reveal>
+                <p>
+                  Software Engineer with a creativity-driven urge fueled by curiosity to discover and design functional
+                  systems. I&apos;m also a bibliophile, sports enthusiast and an e-sports gamer, which centers how I enhance
+                  my craft; sharp and stylish, aiming to solve problems in front of me.
+                </p>
+                <p>
+                  My expertise is in full-stack development, with firsthand experience shipping{" "}
+                  <strong>two hackathon-winning platforms</strong>, showcasing skill in Git workflows and a growing
+                  foundation in AI and Machine Learning. I bring the same care to a Row-Level security policy as I do to
+                  the API design around it.
+                </p>
+              </div>
+
+              <div className="dialogue" data-reveal>
+                <div className="dlg-bar">
+                  <span className="bit">STATUS</span>
+                  <span className="dlg-dots" aria-hidden="true">
+                    <i />
+                    <i />
+                    <i />
+                  </span>
+                </div>
+                <div className="dlg-body">
+                  <svg width="28" height="28" viewBox="0 0 14 14" shapeRendering="crispEdges" aria-hidden="true">
+                    <rect x="2" y="4" width="8" height="7" fill="#1E1A16" />
+                    <rect x="3" y="5" width="6" height="5" fill="#FFFCF3" />
+                    <rect x="10" y="6" width="2" height="1" fill="#1E1A16" />
+                    <rect x="12" y="7" width="1" height="2" fill="#1E1A16" />
+                    <rect x="10" y="9" width="2" height="1" fill="#1E1A16" />
+                    <rect x="4" y="1" width="1" height="2" fill="#D9502E" />
+                    <rect x="7" y="1" width="1" height="2" fill="#D9502E" />
+                    <rect x="2" y="11" width="8" height="1" fill="#1E1A16" />
+                  </svg>
+                  <p>
+                    currently: renaming variables until they finally make sense
+                    <span className="caret" aria-hidden="true" />
+                  </p>
+                </div>
+                <div className="dlg-foot">
+                  <span className="bit">NAIROBI</span>
+                  <span className="bit">UTC+3</span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* ================= work: one panel per project ================= */}
+          <section className="band" id="work">
+            <div className="col plate">
+              <h2 className="h2" data-reveal>
+                <em>SELECT</em>stuff i&apos;ve actually shipped
+              </h2>
+              <p className="sub" data-reveal>
+                no filler projects, promise. each one is a panel of the box.
+              </p>
+            </div>
+
+            <div id="work-steps">
+              {projects.map((p) => (
+                <div className="step" key={p.n}>
+                  <a
+                    className={`proj accent-${p.accent}`}
+                    href={p.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-reveal
+                  >
+                    <div className={`proj-top ${dither[p.accent]}`}>
+                      <span className="bit">
+                        {p.n} · {panelName[p.panel]}
+                      </span>
+                      <Icon n={p.n} />
+                    </div>
+                    <div className="proj-body">
+                      <h3>{p.name}</h3>
+                      <p>{p.blurb}</p>
+                      <div className="tag-row">
+                        {p.tags.map((t) => (
+                          <span className="tag" key={t}>
+                            {t}
+                          </span>
+                        ))}
+                      </div>
+                      <div className="proj-foot">
+                        <span className="bit">LIVE</span>
+                        <span className="open">open &#9656;</span>
+                      </div>
+                    </div>
+                  </a>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* ================= toolkit: orbit the open box ================= */}
+          <section className="band" id="toolkit">
+            <div className="col plate">
+              <h2 className="h2" data-reveal>
+                <em>INVENTORY</em>what&apos;s in the toolkit
+              </h2>
+              <div className="inventory" data-reveal>
+                {toolkit.map((t) => (
+                  <div className={`inv-cell${t.core ? " core" : ""}`} key={t.name}>
+                    <i aria-hidden="true" /> {t.name}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          {/* ================= resume: the box closes ================= */}
+          <section className="band" id="resume">
+            <div className="resume" data-reveal>
+              <div>
+                <h2>want the paper version?</h2>
+                <p>Same story, fewer sticky notes.</p>
+              </div>
+              <a className="btn-light" href="/Kevin_Ongaro_CV.pdf" download="Kevin_Ongaro_CV.pdf">
+                download résumé
+              </a>
+            </div>
+          </section>
+
+          {/* ================= contact: back together ================= */}
+          <section className="band" id="contact">
+            <div className="col plate">
+              <h2 className="h2" data-reveal>
+                <em>CONTACT</em>wanna work together?
+              </h2>
+              <p className="prose-line" data-reveal>
+                I&apos;ve got room for new freelance work. Drop a line and let&apos;s talk about what you&apos;re building.
+              </p>
+              <div className="contact-row" data-reveal>
+                <a className="btn" href={`mailto:${contact.email}`}>
+                  {contact.email}
+                </a>
+                <a className="btn-line" href={contact.github} target="_blank" rel="noopener noreferrer">
+                  github
+                </a>
+                <a className="btn-line" href={contact.linkedin} target="_blank" rel="noopener noreferrer">
+                  linkedin
+                </a>
+              </div>
+            </div>
+          </section>
+        </main>
+
+        <footer className="foot">
+          <span className="bit">KEVIN ONGARO</span>
+          <nav className="foot-links">
+            <a href="#work">work</a>
+            <a href="#resume">resume</a>
+            <a href="#contact">contact</a>
+          </nav>
+        </footer>
+        <div className="statusbar">
+          <span className="bit">BUILT IN NAIROBI</span>
+          <span className="bit">&copy; 2026</span>
+        </div>
+      </div>
+    </>
+  );
+}
