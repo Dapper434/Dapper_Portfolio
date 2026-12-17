@@ -823,7 +823,6 @@ body{position:relative;}
   touch-action:none;
 }
 .ctl:hover{transform:translate(-1px,-1px); box-shadow:5px 5px 0 var(--ink);}
-.ctl[aria-pressed="true"]{background:var(--ai); color:#fff;}
 .ctl.hold{background:var(--shu); color:#fff; padding:6px 12px 6px 6px;}
 .ctl.hold.done{background:var(--gold); color:var(--ink);}
 .ring{width:26px; height:26px; transform:rotate(-90deg);}

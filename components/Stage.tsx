@@ -12,7 +12,7 @@ const easeInOut = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2,
 
 /**
  * The fixed canvas behind the page, the labels that follow the panels,
- * and the hold-to-open, sound and blueprint controls.
+ * and the hold-to-open control.
  */
 export default function Stage() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -25,8 +25,6 @@ export default function Stage() {
 
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [soundOn, setSoundOn] = useState(false);
-  const [blueprint, setBlueprint] = useState(false);
   const [opened, setOpened] = useState(false);
 
   // ---- the engine ----
@@ -97,7 +95,6 @@ export default function Stage() {
       if (h.p >= 1 && !h.done) {
         h.done = true;
         h.openUntil = now + STAY_OPEN_MS;
-        engineRef.current?.sound.chime();
         setOpened(true);
       }
       if (h.done && h.p < 0.05 && !h.down) {
@@ -191,31 +188,12 @@ export default function Stage() {
   const startHold = () => {
     const e = engineRef.current;
     if (!e) return;
-    // the hold is the gesture browsers want before sound or tilt
-    e.sound.enable();
-    e.sound.muted = false;
-    setSoundOn(true);
+    // the hold is the gesture phones want before they share tilt
     void e.enableTilt();
     holdState.current.down = true;
   };
   const endHold = () => {
-    engineRef.current?.sound.enable(); // touch only unlocks audio on release
     holdState.current.down = false;
-  };
-
-  const toggleSound = () => {
-    const e = engineRef.current;
-    if (!e) return;
-    const on = !soundOn;
-    if (on) e.sound.enable();
-    e.sound.muted = !on;
-    setSoundOn(on);
-  };
-
-  const toggleBlueprint = () => {
-    const on = !blueprint;
-    engineRef.current?.setBlueprint(on);
-    setBlueprint(on);
   };
 
   // the panel each project rides on, in engine order
@@ -295,12 +273,6 @@ export default function Stage() {
             />
           </svg>
           {opened ? "OPEN" : <>HOLD<span className="long"> TO OPEN</span></>}
-        </button>
-        <button type="button" className="ctl" aria-pressed={soundOn} onClick={toggleSound} aria-label="Sound">
-          ♪<span className="long">{soundOn ? " SOUND ON" : " SOUND OFF"}</span>
-        </button>
-        <button type="button" className="ctl" aria-pressed={blueprint} onClick={toggleBlueprint} aria-label="Blueprint view">
-          ⌗<span className="long"> BLUEPRINT</span>
         </button>
       </div>
     </>

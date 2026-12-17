@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { Sound } from "./audio";
 import { buildBox, explode, makeMaterials, type PanelId, type Part } from "./box";
 import { adaptShot, cues, type Shot } from "./cues";
 import { palette } from "./palette";
@@ -31,7 +30,6 @@ function blendShots(a: Shot, b: Shot, t: number): Shot {
 }
 
 export class Engine {
-  readonly sound = new Sound();
   onFrame: ((f: FrameInfo) => void) | null = null;
   onQuality: ((label: string) => void) | null = null;
 
@@ -45,12 +43,10 @@ export class Engine {
   private parts: Part[] = [];
   private crest!: THREE.Object3D;
   private boxRoot!: THREE.Group;
-  private lines: THREE.LineSegments[] = [];
   private meshes: THREE.Mesh[] = [];
-  private originalMats = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>();
-  private paperMat = new THREE.MeshBasicMaterial({ color: palette.paper, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
   private shadows: THREE.Object3D[] = [];
-  private blueprint = false;
+  /** the opening shot, fitted to the space beside the headline */
+  private heroShot: Shot | null = null;
 
   private cuePos: number[] = [];
   private shot: Shot;
@@ -122,16 +118,6 @@ export class Engine {
     this.scene.add(catcher);
     this.shadows.push(contact, catcher);
 
-    // blueprint: every surface as its edges, ink on paper
-    const lineMat = new THREE.LineBasicMaterial({ color: palette.ink, transparent: true, opacity: 0.85 });
-    for (const m of this.meshes) {
-      this.originalMats.set(m, m.material);
-      const l = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry, 28), lineMat);
-      l.visible = false;
-      m.add(l);
-      this.lines.push(l);
-    }
-
     this.measure();
     this.resize();
     window.addEventListener("resize", this.resize);
@@ -156,19 +142,53 @@ export class Engine {
       const top = r.top + window.scrollY;
       return top + c.at * r.height - vh * 0.5;
     });
+    this.fitHero();
     // keep the list monotonic even if a section is hidden
     for (let i = 1; i < this.cuePos.length; i++) this.cuePos[i] = Math.max(this.cuePos[i], this.cuePos[i - 1] + 1);
   };
 
+  /**
+   * The opening shot sits in whatever space is left beside the headline, so
+   * the box never covers the words. On a narrow screen the hero copy is
+   * pushed down by CSS and the box sits above it instead.
+   */
+  private fitHero() {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const copy = document.querySelector(".hero-copy");
+    if (!copy || w <= 920) {
+      this.heroShot = null;
+      return;
+    }
+    const r = copy.getBoundingClientRect();
+    const left = r.right + 32; // a clear gap after the longest line
+    const right = w - 24;
+    const free = Math.max(right - left, 160);
+    // the closed box is about 160 mm across on screen at this angle, with
+    // room for the pointer sway; fit it to 88% of the free width
+    const short = Math.min(w, h);
+    const frame = Math.min(Math.max(cues[0].shot.frame, (160 * short) / (free * 0.88)), 600);
+    const centre = left + free / 2;
+    this.heroShot = { ...cues[0].shot, frame, offsetX: centre / w - 0.5, offsetY: 0 };
+  }
+
+  private shotAt(i: number, aspect: number): Shot {
+    if (i === 0) {
+      if (this.heroShot) return this.heroShot;
+      if (window.innerWidth <= 920) return adaptShot(cues[0], 0.5);
+    }
+    return adaptShot(cues[i], aspect);
+  }
+
   private currentShot(y: number): Shot {
     const p = this.cuePos;
     const aspect = this.w / this.h;
-    if (!p.length || y <= p[0]) return adaptShot(cues[0], aspect);
+    if (!p.length || y <= p[0]) return this.shotAt(0, aspect);
     for (let i = 0; i < p.length - 1; i++) {
       if (y <= p[i + 1]) {
         const lin = (y - p[i]) / (p[i + 1] - p[i]);
-        const a = adaptShot(cues[i], aspect);
-        const b = adaptShot(cues[i + 1], aspect);
+        const a = this.shotAt(i, aspect);
+        const b = this.shotAt(i + 1, aspect);
         const shot = blendShots(a, b, smoothstep(lin));
         // the panels follow the scroll linearly, so each project section
         // lines up with its own panel sliding out
@@ -204,13 +224,6 @@ export class Engine {
     if (DOE && typeof DOE.requestPermission === "function") {
       try { await DOE.requestPermission(); } catch { /* visitor said no */ }
     }
-  }
-
-  setBlueprint(on: boolean) {
-    this.blueprint = on;
-    for (const m of this.meshes) m.material = on ? this.paperMat : this.originalMats.get(m)!;
-    for (const l of this.lines) l.visible = on;
-    for (const s of this.shadows) s.visible = !on;
   }
 
   /** frame by size: fit `frame` mm across the short side of the screen */
@@ -255,11 +268,7 @@ export class Engine {
     // explode: scroll or hold, whichever is further open
     const want = Math.max(target.explode, this.hold);
     this.explodeNow = lerp(this.explodeNow, want, damp(this.hold > 0 ? 9 : 5.5, dt));
-    const prev = this.partT;
     this.partT = explode(this.parts, this.explodeNow);
-    for (const id in this.partT) {
-      if ((prev[id] ?? 0) < 0.5 && this.partT[id] >= 0.5) this.sound.slide();
-    }
 
     // one clock drives the pulse; slow motion is one multiply
     this.clock += dt * s.timeScale;
@@ -269,8 +278,7 @@ export class Engine {
       const beat = Math.floor(this.clock / 2.6);
       if (beat !== this.lastBeat) {
         if (this.lastBeat >= 0) {
-          this.crestTarget += Math.PI / 4; // the dial clicks one notch
-          this.sound.tick();
+          this.crestTarget += Math.PI / 4; // the dial turns one notch
         }
         this.lastBeat = beat;
       }
@@ -332,7 +340,6 @@ export class Engine {
     window.removeEventListener("resize", this.resize);
     window.removeEventListener("pointermove", this.onPointer);
     window.removeEventListener("deviceorientation", this.onTilt);
-    this.sound.dispose();
     this.post.dispose();
     this.scene.traverse((o) => {
       const m = o as THREE.Mesh;

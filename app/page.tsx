@@ -267,7 +267,6 @@ export default function Home() {
           </nav>
         </footer>
         <div className="statusbar">
-          <span className="bit">BUILT IN NAIROBI</span>
           <span className="bit">&copy; 2026</span>
         </div>
       </div>
