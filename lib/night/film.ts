@@ -11,7 +11,7 @@ const bright = /* glsl */ `uniform sampler2D tSrc; varying vec2 vUv;
 const blur = /* glsl */ `uniform sampler2D tSrc; uniform vec2 dir; varying vec2 vUv;
   void main(){ vec3 s = texture2D(tSrc, vUv).rgb * 0.2270; s += (texture2D(tSrc, vUv + dir * 1.3846).rgb + texture2D(tSrc, vUv - dir * 1.3846).rgb) * 0.3162; s += (texture2D(tSrc, vUv + dir * 3.2308).rgb + texture2D(tSrc, vUv - dir * 3.2308).rgb) * 0.0703; gl_FragColor = vec4(s, 1.0); }`;
 const finish = /* glsl */ `
-  uniform sampler2D tScene, tBloom, tSoft, tDepth; uniform float time, lens, near, far, focus, bloomK; varying vec2 vUv;
+  uniform sampler2D tScene, tBloom, tSoft, tDepth; uniform float time, lens, dof, near, far, focus, bloomK; varying vec2 vUv;
   vec3 fit(vec3 v){ return (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.4329510) + 0.238081); }
   vec3 aces(vec3 c){
     const mat3 a = mat3(vec3(0.59719,0.07600,0.02840), vec3(0.35458,0.90834,0.13383), vec3(0.04823,0.01566,0.83777));
@@ -21,10 +21,10 @@ const finish = /* glsl */ `
   float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)) + time) * 43758.5453); }
   void main(){
     vec3 c = texture2D(tScene, vUv).rgb;
-    if (lens > 0.01) {
+    if (dof > 0.01) {
       float z = texture2D(tDepth, vUv).r; z = near * far / (far - z * (far - near));
       float blurry = smoothstep(focus * 1.7, focus * 6.0, z) * 0.85 + smoothstep(focus * 0.5, focus * 0.2, z);
-      c = mix(c, texture2D(tSoft, vUv).rgb, clamp(blurry, 0.0, 1.0) * lens);
+      c = mix(c, texture2D(tSoft, vUv).rgb, clamp(blurry, 0.0, 1.0) * dof);
     }
     c += texture2D(tBloom, vUv).rgb * 0.55 * bloomK;
     c = aces(c);
@@ -39,6 +39,7 @@ const finish = /* glsl */ `
 
 export class Film {
   bloom = true;
+  focus = true;
   private scene: THREE.WebGLRenderTarget;
   private t: THREE.WebGLRenderTarget[];
   private quad: THREE.Mesh;
@@ -56,7 +57,7 @@ export class Film {
     });
     this.m = {
       down: mk(down, ["tSrc", "px"]), bright: mk(bright, ["tSrc"]), blur: mk(blur, ["tSrc", "dir"]),
-      finish: mk(finish, ["tScene", "tBloom", "tSoft", "tDepth", "time", "lens", "near", "far", "focus", "bloomK"]),
+      finish: mk(finish, ["tScene", "tBloom", "tSoft", "tDepth", "time", "lens", "dof", "near", "far", "focus", "bloomK"]),
     };
     this.m.down.uniforms.px.value = new THREE.Vector2();
     this.m.blur.uniforms.dir.value = new THREE.Vector2();
@@ -109,7 +110,7 @@ export class Film {
     r.setRenderTarget(this.scene);
     r.clear();
     r.render(scene, cam);
-    const soft = lens > 0.01;
+    const soft = lens > 0.01 && this.focus;
     if (soft || this.bloom) {
       m.down.uniforms.tSrc.value = this.scene.texture;
       m.down.uniforms.px.value.set(0.8 / this.scene.width, 0.8 / this.scene.height);
@@ -123,7 +124,7 @@ export class Film {
     if (soft) { this.smear(t[0], t[1], t[0], 1.15); }
     const u = m.finish.uniforms;
     Object.assign(u.tScene, { value: this.scene.texture }); u.tBloom.value = t[2].texture; u.tSoft.value = t[0].texture; u.tDepth.value = this.scene.depthTexture;
-    u.time.value = time % 100; u.lens.value = lens; u.near.value = cam.near; u.far.value = cam.far; u.focus.value = focus; u.bloomK.value = this.bloom ? 1 : 0;
+    u.time.value = time % 100; u.lens.value = lens; u.dof.value = soft ? lens : 0; u.near.value = cam.near; u.far.value = cam.far; u.focus.value = focus; u.bloomK.value = this.bloom ? 1 : 0;
     this.pass(m.finish, null);
   }
 

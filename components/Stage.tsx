@@ -61,7 +61,7 @@ export default function Stage() {
       // one ring for both waits: the night loading, then the lid giving way
       if (arc.current) arc.current.style.strokeDashoffset = String(RING * (1 - f.load * 0.6 - clamp01(f.intro / 0.7) * 0.4));
       if (f.intro >= 0.7 && !isOpen()) finishOpening();
-      if (reduced) return;
+      if (root.classList.contains("n-flat")) return; // a plain page: nothing fades or moves
       const vh = window.innerHeight;
       for (const s of secs) {
         // the words hold still while their scene plays, and fade at either end
@@ -136,6 +136,7 @@ export default function Stage() {
           onFail={(why) => {
             console.warn("[night] WebGL unavailable, showing the page without the scene", why);
             document.documentElement.classList.add("n-flat", "n-still");
+            document.querySelectorAll<HTMLElement>(".n-proj, .n-copy").forEach((el) => el.removeAttribute("style"));
             finishOpening();
           }}
         />
