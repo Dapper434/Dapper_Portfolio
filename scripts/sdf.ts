@@ -118,7 +118,7 @@ export function traceLoops(f: SDF, bounds: [number, number, number, number], ste
       prev = cur;
       cur = next ?? "";
     }
-    if (loop.length > 8) loops.push(simplify(loop, step * 0.35));
+    if (loop.length > 8) loops.push(simplify(loop, step * 0.06));
   }
   return loops;
 }

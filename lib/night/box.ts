@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { palette } from "./palette";
-import { brushedTexture, woodTexture, yosegiTexture } from "./textures";
-import { box, circle, loopsToShapes, rhombus, ring, roundedRect, smooth, subtract, traceLoops, union } from "./sdf";
+import outlines from "./outlines.json";
+import type { Tex } from "./tex";
 
 // The himitsu-bako, built in real millimetres.
 //
@@ -51,13 +51,10 @@ function slab(shape: THREE.Shape | THREE.Shape[], t: number, bevel: number, segm
 
 export type Materials = ReturnType<typeof makeMaterials>;
 
-export function makeMaterials() {
-  const wood = woodTexture(new THREE.Color(palette.ink2).lerp(new THREE.Color(palette.ink3), 0.18).getStyle(), palette.ink, palette.ink3, 7);
+export function makeMaterials(tex: Tex) {
+  const { wood, yosegi, circular, striped } = tex;
   wood.repeat.set(1 / 240, 1 / 120);
-  const yosegi = yosegiTexture();
   yosegi.repeat.set(1 / 44, 1 / 44); // a fine mosaic that reads as texture, not as shapes
-  const circular = brushedTexture("circular");
-  const striped = brushedTexture("striped");
   striped.repeat.set(1 / 10, 1 / 10);
 
   const brassColor = new THREE.Color(palette.gold).lerp(new THREE.Color(palette.paper2), 0.22);
@@ -84,21 +81,58 @@ export function makeMaterials() {
   return m;
 }
 
-/** the mon on the lid: a ring around a four-petal hanabishi, traced from SDFs */
-function crestShapes() {
-  const petals = [0, 1, 2, 3].map((i) => rhombus(Math.cos((i * Math.PI) / 2) * 4.2, Math.sin((i * Math.PI) / 2) * 4.2, 3.4, 2.1, (i * Math.PI) / 2));
-  const flower = subtract(smooth(1.1, circle(0, 0, 2.2), ...petals), circle(0, 0, 0.9));
-  const mon = union(ring(0, 0, 11.2, 1.6), flower);
-  return loopsToShapes(traceLoops(mon, [-13, -13, 13, 13], 0.1));
+function inside(p: THREE.Vector2, poly: THREE.Vector2[]) {
+  let c = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i], b = poly[j];
+    if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) c = !c;
+  }
+  return c;
 }
 
-/** brass L bracket that wraps one base corner; corner at the origin */
-function bracketShapes() {
-  // shape y maps to world -z once the slab is stood up
-  const t = 1.4, leg = 15;
-  const L = smooth(0.8, box(-leg / 2 + t / 2, -t / 2, leg / 2 + t / 2, t / 2, 0.4), box(t / 2, leg / 2 - t / 2, t / 2, leg / 2 + t / 2, 0.4));
-  return loopsToShapes(traceLoops(L, [-leg - 1, -t - 1, t + 1, leg + 1], 0.08));
+/** turn traced loops into THREE.Shapes, nesting holes inside their outlines */
+function loopsToShapes(loops: THREE.Vector2[][]): THREE.Shape[] {
+  const depth = loops.map((l, i) => loops.reduce((n, other, k) => (k !== i && inside(l[0], other) ? n + 1 : n), 0));
+  const shapes: { shape: THREE.Shape; loop: THREE.Vector2[] }[] = [];
+  loops.forEach((l, i) => {
+    if (depth[i] % 2 === 0) {
+      const pts = THREE.ShapeUtils.isClockWise(l) ? [...l].reverse() : l;
+      shapes.push({ shape: new THREE.Shape(pts), loop: l });
+    }
+  });
+  loops.forEach((l, i) => {
+    if (depth[i] % 2 === 1) {
+      // the smallest outline that contains this hole owns it
+      const owner = shapes
+        .filter((s) => inside(l[0], s.loop))
+        .sort((a, b) => Math.abs(THREE.ShapeUtils.area(a.loop)) - Math.abs(THREE.ShapeUtils.area(b.loop)))[0];
+      if (owner) {
+        const pts = THREE.ShapeUtils.isClockWise(l) ? l : [...l].reverse();
+        owner.shape.holes.push(new THREE.Path(pts));
+      }
+    }
+  });
+  return shapes.map((s) => s.shape);
 }
+
+/** a rounded rectangle centred on the origin, for slabs and panels */
+function roundedRect(w: number, h: number, r: number): THREE.Shape {
+  const s = new THREE.Shape();
+  const x = -w / 2, y = -h / 2;
+  s.moveTo(x + r, y);
+  s.lineTo(x + w - r, y);
+  s.quadraticCurveTo(x + w, y, x + w, y + r);
+  s.lineTo(x + w, y + h - r);
+  s.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  s.lineTo(x + r, y + h);
+  s.quadraticCurveTo(x, y + h, x, y + h - r);
+  s.lineTo(x, y + r);
+  s.quadraticCurveTo(x, y, x + r, y);
+  return s;
+}
+
+/** outlines traced ahead of time by scripts/bake-outlines.mjs */
+const traced = (loops: number[][]) => loopsToShapes(loops.map((l) => Array.from({ length: l.length / 2 }, (_, i) => new THREE.Vector2(l[i * 2], l[i * 2 + 1]))));
 
 export function buildBox(m: Materials) {
   const root = new THREE.Group();
@@ -128,7 +162,7 @@ export function buildBox(m: Materials) {
   root.add(core);
 
   // brass corner brackets
-  const bracketG = slab(bracketShapes(), 8, 0.25, 2);
+  const bracketG = slab(traced(outlines.bracket), 8, 0.25, 2);
   bracketG.rotateX(-Math.PI / 2);
   const corners: [number, number, number][] = [
     [BOX.w / 2, BOX.d / 2, 0],
@@ -200,40 +234,10 @@ export function buildBox(m: Materials) {
     new THREE.Vector3(-74, 4, 0), new THREE.Euler(0, 0, 0.12), 0.2);
 
   // the crest sits on the lid's inlay and turns like a dial
-  const crestG = slab(crestShapes(), 1.6, 0.18, 2);
+  const crestG = slab(traced(outlines.crest), 1.6, 0.18, 2);
   const crest = mesh(crestG, [m.brassSatin, m.brassPolished]);
   crest.position.z = 8 + 0.8;
   lid.add(crest);
 
   return { root, parts, meshes, crest, hanko: hankoGroup };
-}
-
-const ease = (t: number) => {
-  t = Math.min(Math.max(t, 0), 1);
-  return t * t * (3 - 2 * t);
-};
-
-const _q = new THREE.Quaternion();
-const _qb = new THREE.Quaternion();
-const _e = new THREE.Euler();
-
-/**
- * Staggered explode. e runs 0 → 1; each part gets its own slice, top parts
- * first, so scrolling one project section slides out exactly one panel.
- * Returns each part's own progress.
- */
-export function explode(parts: Part[], e: number, span = 0.26) {
-  const out: Record<string, number> = {};
-  for (const p of parts) {
-    // orders run 1.0 → 0.2, so delays run 0 → (1 - span): the last part lands at e = 1
-    const delay = ((1 - p.order) / 0.8) * (1 - span);
-    const t = ease((e - delay) / span);
-    out[p.id] = t;
-    p.obj.position.copy(p.base).addScaledVector(p.lift, t);
-    _qb.setFromEuler(p.baseRot);
-    _e.set(p.liftRot.x * t, p.liftRot.y * t, p.liftRot.z * t);
-    _q.setFromEuler(_e);
-    p.obj.quaternion.copy(_q).multiply(_qb);
-  }
-  return out;
 }

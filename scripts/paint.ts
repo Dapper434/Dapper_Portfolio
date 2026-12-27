@@ -1,17 +1,21 @@
-import * as THREE from "three";
 import { palette } from "./palette";
+import { rng } from "./rng";
 
-// Every texture is painted in code at boot. No image files ship.
+// Every wood, leaf and shadow is painted in code. No three.js in here, so it
+// can run in a worker while the page is already on screen.
+
+type Ctx = OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D;
+type Sheet = OffscreenCanvas | HTMLCanvasElement;
 
 function canvas(w: number, h: number) {
-  const c = document.createElement("canvas");
-  c.width = w;
-  c.height = h;
-  return [c, c.getContext("2d")!] as const;
+  let c: Sheet;
+  if (typeof OffscreenCanvas !== "undefined") c = new OffscreenCanvas(w, h);
+  else { c = document.createElement("canvas"); c.width = w; c.height = h; }
+  return [c, c.getContext("2d") as Ctx] as const;
 }
 
-// small deterministic random so the box looks the same on every visit
-function rng(seed: number) {
+// the box's own random, so its grain never changes
+function rngA(seed: number) {
   let s = seed >>> 0;
   return () => {
     s = (s + 0x6d2b79f5) >>> 0;
@@ -22,13 +26,18 @@ function rng(seed: number) {
   };
 }
 
+/** blend two colours in linear light */
 function mix(a: string, b: string, t: number) {
-  return "#" + new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString();
+  const lin = (h: string, i: number) => { const v = parseInt(h.slice(1 + i * 2, 3 + i * 2), 16) / 255; return v < 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+  return "#" + [0, 1, 2].map((i) => {
+    const v = lin(a, i) * (1 - t) + lin(b, i) * t;
+    return Math.round(255 * (v < 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055)).toString(16).padStart(2, "0");
+  }).join("");
 }
 
 /** fine wood grain laid over whatever is already on the canvas */
-function grain(ctx: CanvasRenderingContext2D, w: number, h: number, seed: number, dark: string, light: string, alpha = 0.22) {
-  const r = rng(seed);
+function grain(ctx: Ctx, w: number, h: number, seed: number, dark: string, light: string, alpha = 0.22) {
+  const r = rngA(seed);
   for (let i = 0; i < h * 1.4; i++) {
     const y = r() * h;
     const amp = 1 + r() * 4;
@@ -48,22 +57,14 @@ function grain(ctx: CanvasRenderingContext2D, w: number, h: number, seed: number
   ctx.globalAlpha = 1;
 }
 
-function finish(c: HTMLCanvasElement, srgb = true) {
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-  t.anisotropy = 8;
-  t.needsUpdate = true;
-  return t;
-}
-
 /** plain lacquered wood for the frames and body: long, quiet grain */
-export function woodTexture(base: string, dark: string, light: string, seed = 7) {
+function wood() {
+  const base = mix(palette.ink2, palette.ink3, 0.18), dark = palette.ink, light = palette.ink3, seed = 7;
   const [c, ctx] = canvas(1024, 512);
   ctx.fillStyle = base;
   ctx.fillRect(0, 0, c.width, c.height);
   grain(ctx, c.width, c.height, seed, dark, light, 0.28);
-  return finish(c);
+  return c;
 }
 
 /**
@@ -72,10 +73,10 @@ export function woodTexture(base: string, dark: string, light: string, seed = 7)
  * thin stripes. The woods are mixes of the palette's inks and rules, with
  * single shu and ai veneers in the stripe bands.
  */
-export function yosegiTexture() {
+function yosegi() {
   const S = 1024;
   const [c, ctx] = canvas(S, S);
-  const r = rng(31);
+  const r = rngA(31);
   const woods = [
     mix(palette.rule, palette.paper3, 0.4), // pale hinoki
     mix(palette.ink3, palette.rule, 0.35), // honey
@@ -144,7 +145,7 @@ export function yosegiTexture() {
       }
     }
   }
-  return finish(c);
+  return c;
 }
 
 /**
@@ -152,11 +153,11 @@ export function yosegiTexture() {
  * space, B how strongly the highlight stretches. Circular for the crest,
  * striped for the corner fittings.
  */
-export function brushedTexture(kind: "circular" | "striped") {
+function brushed(kind: "circular" | "striped") {
   const S = 256;
   const [c, ctx] = canvas(S, S);
   const img = ctx.createImageData(S, S);
-  const r = rng(kind === "circular" ? 5 : 9);
+  const r = rngA(kind === "circular" ? 5 : 9);
   const stripes = new Float32Array(S).map(() => 0.65 + r() * 0.35);
   for (let y = 0; y < S; y++)
     for (let x = 0; x < S; x++) {
@@ -175,13 +176,11 @@ export function brushedTexture(kind: "circular" | "striped") {
       img.data[i + 3] = 255;
     }
   ctx.putImageData(img, 0, 0);
-  const t = finish(c, false);
-  t.wrapS = t.wrapT = kind === "circular" ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
-  return t;
+  return c;
 }
 
 /** soft round shadow under the box, drawn once */
-export function contactShadowTexture() {
+function shadow() {
   const S = 256;
   const [c, ctx] = canvas(S, S);
   const g = ctx.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
@@ -190,7 +189,110 @@ export function contactShadowTexture() {
   g.addColorStop(1, "rgba(30,26,22,0)");
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, S, S);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
+  return c;
 }
+
+/** one broad leaf with a midrib, light grey-green so instances can tint it */
+function leaf() {
+  const [c, g] = canvas(64, 64);
+  g.fillStyle = "#b9c7a8";
+  g.beginPath();
+  g.moveTo(32, 63);
+  g.bezierCurveTo(4, 46, 8, 16, 32, 1);
+  g.bezierCurveTo(56, 16, 60, 46, 32, 63);
+  g.fill();
+  g.strokeStyle = "#e4ead2";
+  g.lineWidth = 2;
+  g.beginPath();
+  g.moveTo(32, 62);
+  g.lineTo(32, 6);
+  g.stroke();
+  g.lineWidth = 1;
+  for (let y = 50; y > 14; y -= 9) {
+    g.beginPath();
+    g.moveTo(16, y - 9);
+    g.lineTo(32, y);
+    g.lineTo(48, y - 9);
+    g.stroke();
+  }
+  return c;
+}
+
+/** a flat-topped acacia, solid enough to read as a silhouette */
+function acacia(seed: number) {
+  const [c, g] = canvas(512, 384);
+  const r = rng(seed);
+  const ink = "#8f9c80";
+  g.strokeStyle = ink;
+  g.fillStyle = ink;
+  g.lineCap = "round";
+  const tips: [number, number][] = [];
+  const limb = (x: number, y: number, a: number, len: number, w: number, d: number) => {
+    const nx = x + Math.cos(a) * len;
+    const ny = y - Math.sin(a) * len;
+    g.lineWidth = w;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.quadraticCurveTo(x + Math.cos(a) * len * 0.4 + (r() - 0.5) * 14, y - Math.sin(a) * len * 0.6, nx, ny);
+    g.stroke();
+    if (d === 0) return void tips.push([nx, ny]);
+    limb(nx, ny, a + 0.32 + r() * 0.24, len * 0.66, w * 0.62, d - 1);
+    limb(nx, ny, a - 0.32 - r() * 0.24, len * 0.66, w * 0.62, d - 1);
+  };
+  limb(256, 383, Math.PI / 2 + (r() - 0.5) * 0.16, 122, 17, 3);
+  for (const [x, y] of tips) {
+    for (let i = 0; i < 120; i++) {
+      // each tip carries a wide, thin cloud of leaves: flat below, ragged above
+      const px = x + (r() + r() - 1) * 104;
+      const py = Math.min(y + 8, y - 4 - r() * r() * 34 + Math.abs(px - x) * 0.09);
+      g.beginPath();
+      g.ellipse(px, py, 5 + r() * 9, 2.5 + r() * 3.5, 0, 0, 7);
+      g.fill();
+    }
+  }
+  return c;
+}
+
+/** Nairobi from the park: KICC, Times Tower, UAP and their neighbours */
+function skyline() {
+  const W = 2048;
+  const H = 320;
+  const [c, g] = canvas(W, H);
+  const r = rng(11);
+  g.fillStyle = "#5d6b60";
+  const block = (x: number, w: number, h: number) => g.fillRect(x, H - h, w, h);
+  for (let x = 120; x < W - 120; ) {
+    const near = 1 - Math.abs(x - W / 2) / (W / 2);
+    const w = 16 + r() * 38;
+    block(x, w, 16 + near * (30 + r() * 88));
+    if (r() < 0.3) block(x + w / 2, 2, 40 + near * 110);
+    x += w + r() * 8;
+  }
+  // KICC: a round shaft, the saucer on top, and its mast
+  block(905, 40, 196);
+  g.beginPath();
+  g.ellipse(925, H - 198, 34, 9, 0, 0, 7);
+  g.fill();
+  block(899, 52, 206);
+  block(923, 4, 246);
+  // Times Tower: slim, with a stepped crown
+  block(1046, 34, 226);
+  block(1053, 20, 244);
+  block(1062, 3, 272);
+  // UAP Old Mutual Tower: tallest here, with a slanted top
+  g.beginPath();
+  g.moveTo(1236, H);
+  g.lineTo(1236, H - 262);
+  g.lineTo(1276, H - 236);
+  g.lineTo(1276, H);
+  g.fill();
+  block(1240, 3, 296);
+  return c;
+}
+
+
+export const painters = {
+  wood, yosegi, circular: () => brushed("circular"), striped: () => brushed("striped"), shadow,
+  leaf, acacia: () => acacia(8), skyline,
+} satisfies Record<string, () => Sheet>;
+export type Painted = keyof typeof painters;

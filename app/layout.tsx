@@ -1,5 +1,17 @@
 import type { Metadata, Viewport } from "next";
+import localFont from "next/font/local";
 import "./globals.css";
+
+// Latin files only: the full family carries thousands of kanji nobody here reads
+const zen = localFont({
+  src: [
+    { path: "./fonts/zen-400.woff2", weight: "400" },
+    { path: "./fonts/zen-500.woff2", weight: "500" },
+    { path: "./fonts/zen-700.woff2", weight: "700" },
+    { path: "./fonts/zen-900.woff2", weight: "900" },
+  ], display: "swap", variable: "--font-zen",
+});
+const pixel = localFont({ src: "./fonts/silkscreen-400.woff2", weight: "400", display: "swap", variable: "--font-pixel" });
 
 const title = "Kevin Ongaro — Full-Stack Developer";
 const description = "Kevin Ongaro — full-stack developer based in Nairobi. I turn 2am ideas into things that actually work.";
@@ -16,27 +28,22 @@ export const metadata: Metadata = {
   },
   twitter: { card: "summary_large_image" },
   icons: {
-    icon: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23F5F0E3'/%3E%3Crect x='3' y='3' width='10' height='10' fill='%23D9502E'/%3E%3C/svg%3E",
+    icon: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%2314201A'/%3E%3Crect x='3' y='3' width='10' height='10' fill='%23FF5277'/%3E%3C/svg%3E",
   },
 };
 
-export const viewport: Viewport = { themeColor: "#F5F0E3", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#14201A", width: "device-width", initialScale: 1, viewportFit: "cover" };
 
-// pick the theme before the first paint: a saved choice, else the system's
-const themeScript = `(function(){try{var t=localStorage.getItem("theme");if(t!=="light"&&t!=="dark"){t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}document.documentElement.dataset.theme=t;var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",t==="dark"?"#16120E":"#F5F0E3")}catch(e){}})()`;
+// before the first paint: returning visitors, and links into the page, skip the opening
+const early = `try{if(localStorage.getItem("night-opened")==="1"||location.hash.length>1)document.documentElement.dataset.open="1"}catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" className={`${zen.variable} ${pixel.variable}`} data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-        {/* eslint-disable-next-line @next/next/no-page-custom-font */}
-        <link
-          href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&family=Silkscreen:wght@400;700&display=swap"
-          rel="stylesheet"
-        />
+        <script dangerouslySetInnerHTML={{ __html: early }} />
+        <link rel="preload" as="image" href="/poster/dial.webp" type="image/webp" media="(min-aspect-ratio: 95/100)" fetchPriority="high" />
+        <link rel="preload" as="image" href="/poster/dial-tall.webp" type="image/webp" media="(max-aspect-ratio: 95/100)" fetchPriority="high" />
       </head>
       <body>{children}</body>
     </html>
