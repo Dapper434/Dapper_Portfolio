@@ -78,7 +78,7 @@ export const projects: Project[] = [
   {
     n: "05",
     name: "CAELUM",
-    href: "https://caelum-console.vercel.app/",
+    href: "https://caelum-facility.vercel.app/",
     code: "https://github.com/Dapper434/CAELUM",
     shot: "/projects/caelum.webp",
     shotAlt: "CAELUM admin console sign-in beside a map of the hospital network in Kenya",
