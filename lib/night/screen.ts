@@ -83,13 +83,13 @@ const behind = /* glsl */ `
     gl_FragColor = vec4(uRim * max(rim, 0.0) * inFront(), 0.0);
   }`;
 
-/** One project's picture. The small one is always there; the large one is
- *  fetched as the project comes round, and let go once it has passed. */
+/** One project's picture. The small one is there from the start; the large one
+ *  follows while the visitor is still in the streets, so none arrives mid-turn. */
 export class Screen {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   readonly light: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private big?: THREE.Texture;
-  private asked = 0;
+  private asked = false;
   private dead = false;
 
   constructor(g: THREE.BufferGeometry, wide: THREE.BufferGeometry, private src: string, private set: ScreenSetup, front: Front) {
@@ -123,16 +123,20 @@ export class Screen {
     u.uFar.value = u.uNear.value = await this.fetch("-far");
   }
 
-  /** away: how many projects from the front */
-  update(away: number, near: number, dt: number) {
+  /** the large picture, once; false if it was asked for already */
+  async sharpen() {
+    if (this.asked) return;
+    this.asked = true;
+    const t = await this.fetch("").catch(() => undefined); // offline: the small one stays
+    if (!t) return;
+    if (this.dead) return t.dispose();
+    this.big = this.mesh.material.uniforms.uNear.value = t;
+  }
+  get waiting() { return !this.asked; }
+
+  /** near: 1 square in front, 0 out of sight */
+  update(near: number, dt: number) {
     const u = this.mesh.material.uniforms;
-    if (away < 0.85 && !this.asked) {
-      const turn = (this.asked = performance.now());
-      this.fetch("").then((t) => {
-        if (this.dead || this.asked !== turn) { t.dispose(); return; }
-        this.big = u.uNear.value = t;
-      }, () => { /* offline: the small one stays */ });
-    } else if (away > 1.2 && this.asked) this.release();
     u.uSharp.value = this.big ? Math.min(1, u.uSharp.value + dt * 5) : 0;
     u.uLight.value = 0.92 * near;
     u.uEdge.value = near;
@@ -142,18 +146,9 @@ export class Screen {
     this.light.visible = near > 0.005;
   }
 
-  release() {
-    this.asked = 0;
-    const u = this.mesh.material.uniforms;
-    u.uNear.value = u.uFar.value;
-    u.uSharp.value = 0;
-    this.big?.dispose();
-    this.big = undefined;
-  }
-
   dispose() {
     this.dead = true;
-    this.release();
+    this.big?.dispose();
     (this.mesh.material.uniforms.uFar.value as THREE.Texture | null)?.dispose();
     for (const m of [this.light, this.mesh]) { m.material.dispose(); m.geometry.dispose(); }
   }

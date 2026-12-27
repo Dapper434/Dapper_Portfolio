@@ -53,11 +53,28 @@ export default function Stage() {
     const work = document.getElementById("work")!;
     const cards = Array.from(document.querySelectorAll<HTMLElement>(".n-proj"));
     const picks = Array.from(document.querySelectorAll<HTMLButtonElement>(".n-pick"));
-    const secs = Array.from(document.querySelectorAll<HTMLElement>(".n-sec:has(> .n-copy)")).map((el) => ({ el, copy: el.firstElementChild as HTMLElement }));
+    const secs = Array.from(document.querySelectorAll<HTMLElement>(".n-sec:has(> .n-copy)")).map((el) => ({ el, copy: el.firstElementChild as HTMLElement, top: 0, end: 0 }));
     const clock = document.getElementById("n-clock");
     const bar = document.querySelector<HTMLElement>(".n-bar")!;
     const paper = document.querySelector<HTMLElement>(".n-paper")!;
     const row = document.querySelector<HTMLElement>(".n-picks")!;
+    // Where everything is, measured once per layout. Asking the browser on every
+    // frame, between writes, makes it lay the page out again each time.
+    const at = { bar: 0, paper: 0, work: 0, end: 0 };
+    const measure = () => {
+      const y = window.scrollY, spot = (el: HTMLElement) => el.getBoundingClientRect();
+      for (const s of secs) { const r = spot(s.el); s.top = r.top + y; s.end = r.bottom + y; }
+      const w = spot(work);
+      Object.assign(at, { bar: bar.offsetHeight, paper: spot(paper).top + y, work: w.top + y, end: w.bottom + y });
+      story.measure();
+    };
+    // write a style only when it changes
+    const last = new Map<HTMLElement, Record<string, string>>();
+    const put = (el: HTMLElement, k: "opacity" | "transform" | "pointerEvents" | "zIndex", v: string) => {
+      let was = last.get(el);
+      if (!was) last.set(el, (was = {}));
+      if (was[k] !== v) el.style[k] = was[k] = v;
+    };
     let front = -1;
     let since = 0;
     let shown = "";
@@ -70,11 +87,12 @@ export default function Stage() {
       if (flat === root.classList.contains("n-flat")) return;
       root.classList.toggle("n-flat", flat);
       [...cards, ...secs.map((s) => s.copy), paper, row].forEach((el) => el.removeAttribute("style"));
+      last.clear();
       front = -1;
-      story.measure();
+      measure();
     };
     plain.current();
-    story.measure();
+    measure();
 
     frame.current = (f) => {
       // 2:00 to 6:00, in the five-minute steps a bedside clock would show
@@ -93,29 +111,26 @@ export default function Stage() {
       if (arc.current) arc.current.style.strokeDashoffset = String(RING * (1 - f.load * 0.6 - clamp01(f.intro / 0.7) * 0.4));
       if (f.intro >= 0.7 && !isOpen()) finishOpening();
       if (root.classList.contains("n-flat")) return; // a plain page: nothing fades or moves
-      const vh = window.innerHeight;
+      const vh = window.innerHeight, y = window.scrollY;
       for (const s of secs) {
         // the words hold still while their scene plays, and fade at either end
-        const r = s.el.getBoundingClientRect();
-        const o = clamp01((0.62 - r.top / vh) / 0.42) * clamp01((r.bottom / vh - 0.5) / 0.4);
-        s.copy.style.opacity = o.toFixed(3);
+        const o = clamp01((0.62 - (s.top - y) / vh) / 0.42) * clamp01(((s.end - y) / vh - 0.5) / 0.4);
+        put(s.copy, "opacity", o.toFixed(3));
       }
       // the card goes before it can slide under the menu
-      const top = paper.getBoundingClientRect().top - bar.offsetHeight;
-      paper.style.opacity = clamp01((top + 6) / 70).toFixed(3);
+      put(paper, "opacity", clamp01((at.paper - y - at.bar + 6) / 70).toFixed(3));
       // the last project leaves with its picture still behind it: fade the words, not over it
-      const rest = work.getBoundingClientRect();
-      const stay = clamp01((rest.bottom / vh - 0.8) / 0.2);
-      row.style.opacity = stay.toFixed(3);
+      const stay = clamp01(((at.end - y) / vh - 0.8) / 0.2);
+      put(row, "opacity", stay.toFixed(3));
       const i = Math.round(f.at);
       const near = 1 - Math.abs(f.at - i) * 2;
       cards.forEach((c, k) => {
         // faded, not hidden: the keyboard and screen readers still reach all five
-        const o = k === i ? clamp01(near * 1.7 - 0.25) * stay : 0;
-        c.style.opacity = o.toFixed(3);
-        c.style.transform = `translateY(${((i - f.at) * 90).toFixed(1)}px)`;
-        c.style.pointerEvents = o > 0.5 ? "auto" : "none";
-        c.style.zIndex = o > 0.02 ? "1" : "0";
+        const o = k === i ? clamp01(near * 2.4 - 0.25) * stay : 0;
+        put(c, "opacity", o.toFixed(3));
+        put(c, "transform", `translate3d(0, ${((i - f.at) * 90).toFixed(2)}px, 0)`);
+        put(c, "pointerEvents", o > 0.5 ? "auto" : "none");
+        put(c, "zIndex", o > 0.02 ? "1" : "0");
       });
       const now = performance.now();
       if (i !== front) {
@@ -125,7 +140,7 @@ export default function Stage() {
         // on a phone the row is wider than the screen: keep the current one in sight
         if (row.scrollWidth > row.clientWidth) row.scrollTo({ left: picks[i].offsetLeft - (row.clientWidth - picks[i].offsetWidth) / 2, behavior: reduced ? "auto" : "smooth" });
       }
-      if (near < 0.6 || rest.top > vh * 0.15 || rest.bottom < vh * 0.9) since = now;
+      if (near < 0.6 || at.work - y > vh * 0.15 || at.end - y < vh * 0.9) since = now;
       else if (now - since > LOOK) game.visit(i);
     };
 
@@ -166,11 +181,11 @@ export default function Stage() {
     };
     document.addEventListener("focusin", focus);
 
-    const size = () => { plain.current(); story.measure(); };
+    const size = () => { plain.current(); measure(); };
     const ro = new ResizeObserver(size);
     ro.observe(document.body);
     window.addEventListener("resize", size);
-    document.fonts?.ready.then(story.measure);
+    document.fonts?.ready.then(measure);
     const news = game.subscribe(() => { if (engine.current) engine.current.drawer = game.all(); });
     // the words are on screen: now the 3D can come
     const boot = requestAnimationFrame(() => setStart({ story, reduced, opening: !isOpen(), stats: flags().stats }));

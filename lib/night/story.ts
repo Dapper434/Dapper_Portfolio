@@ -1,7 +1,6 @@
 import { cues, gate, Path, type Shot } from "./path";
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
-const ss = (a: number, b: number, x: number) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 
 /** Where the visitor is in the night, worked out from the scroll alone, so the
  *  words, the clock and the projects work before (or without) the 3D. */
@@ -40,11 +39,11 @@ export class Story {
   /** the camera, light and hour for a scroll position */
   read(y: number, out: Shot = this.shot) { return this.path.at(y, out); }
 
-  /** which project faces the visitor: rest on each, then swing to the next */
+  /** Which project faces the visitor. It slows down on each one without ever
+   *  stopping, so the ring always answers the hand, and gathers speed between. */
   project(y: number) {
     const run = clamp01((y - this.top) / this.span) * this.count - 0.5;
-    const base = Math.floor(run);
-    return Math.min(this.count - 1, Math.max(0, base + ss(0.24, 0.76, run - base)));
+    return Math.min(this.count - 1, Math.max(0, run - (0.8 / (2 * Math.PI)) * Math.sin(2 * Math.PI * run)));
   }
 
   /** where to scroll so that project i faces the visitor */

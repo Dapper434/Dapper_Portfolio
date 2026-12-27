@@ -85,18 +85,27 @@ export function buildRing(shots: string[], air: Air, tex: Tex, leafy: boolean, s
     /** 1 while a project is square in front, 0 between two of them */
     focus: 0,
     start: () => Promise.all(cards.map((c) => c.screen.start())),
+    /** fetch the large pictures one after another, the nearest first */
+    async sharpen(at: () => number) {
+      for (;;) {
+        const next = cards.map((c, i) => ({ c, d: Math.abs(i - at()) })).filter((x) => x.c.screen.waiting).sort((a, b) => a.d - b.d)[0];
+        if (!next) return;
+        await next.c.screen.sharpen();
+        await new Promise((r) => setTimeout(r, 60)); // one upload at a time, with frames in between
+      }
+    },
     dispose() { cards.forEach((c) => c.screen.dispose()); },
     /** at: which project is in front, as a running number; k: 0 away → 1 in place */
     update(at: number, k: number, t: number, moving: boolean, dt: number) {
-      if (root.visible && k <= 0.01) cards.forEach((c) => c.screen.release());
       root.visible = front.visible = k > 0.01;
       if (!root.visible) return;
       out.focus = k * Math.max(0, 1 - Math.pow(Math.min(1, Math.abs(at - Math.round(at)) * 2.2), 2));
       root.rotation.y = at * STEP + (1 - k) * -1.5;
       cards.forEach((c, i) => {
-        const near = Math.max(0, 1 - Math.abs(at - i) * 1.6);
+        // fully lit through the slow part of the turn, dark by the time the next takes over
+        const n = Math.min(1, Math.max(0, 1.25 - Math.abs(at - i) * 2)), near = n * n * (3 - 2 * n);
         c.g.position.y = (1 - k) * -26 + (moving ? Math.sin(t * 0.5 + i * 1.9) * 0.16 : 0) + (i % 2 ? 0.5 : -0.3) * (1 - near);
-        c.screen.update(Math.abs(at - i), near, dt);
+        c.screen.update(near, dt);
       });
       root.updateWorldMatrix(true, true);
       cards.forEach((c) => { for (const m of [c.screen.light, c.screen.mesh]) { m.matrix.copy(c.g.matrixWorld); m.matrixWorldNeedsUpdate = true; } });

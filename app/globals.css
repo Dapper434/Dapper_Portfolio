@@ -255,9 +255,9 @@ html:not(.n-flat) .n-proj:not(:first-child){opacity:0; pointer-events:none;}
   .n-pick{flex:none;}
   .n-paper{padding:26px 24px;}
   /* between the picture and the words */
-  .n-toasts{right:16px; top:calc(17svh + 25.25dvh);}
+  .n-toasts{right:16px; top:calc(2svh + 35.75dvh);}
   .n-bar::before{inset:0 0 -20px;}
-  .n-toast{padding:6px 12px 7px; gap:3px; font-size:.8125rem;}
+  .n-toast{padding:4px 12px 5px; gap:1px; font-size:.8125rem;}
   .n-toast b{font-size:.9375rem;}
   .n-tags{gap:6px 12px; font-size:.8125rem;}
   /* the address gets a row to itself, the two links share the next */
@@ -270,7 +270,7 @@ html:not(.n-flat) .n-proj:not(:first-child){opacity:0; pointer-events:none;}
 
 @media (max-aspect-ratio:95/100) and (max-height:700px){
   .n-veil{background:linear-gradient(0deg, color-mix(in srgb, var(--n-veil) 95%, transparent) 0%, color-mix(in srgb, var(--n-veil) 90%, transparent) calc(58% - var(--ring, 0) * 6%), transparent calc(80% - var(--ring, 0) * 14%));}
-  .n-toasts{top:39svh;}
+  .n-toasts{top:36svh;}
   .n-copy{padding-bottom:calc(20px + var(--foot));}
   .n-copy p{line-height:1.45; margin-top:10px;}
   .n-proj{bottom:calc(64px + var(--foot));}

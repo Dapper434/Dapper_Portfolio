@@ -21,7 +21,6 @@ const subs = new Set<() => void>();
 const set = (next: Partial<State>) => {
   state = { ...state, ...next };
   if (next.found) {
-    document.documentElement.dataset.found = next.found.join(" ");
     try { localStorage.setItem(KEY, JSON.stringify(next.found)); } catch { /* private mode */ }
   }
   subs.forEach((f) => f());
@@ -34,7 +33,6 @@ export const game = {
     read = true;
     if (flags().drawer) { // test builds: as if everything had been found, without saving it
       state = { ...state, found: projects.map((_, i) => i) };
-      document.documentElement.dataset.found = state.found.join(" ");
       subs.forEach((f) => f());
       return;
     }

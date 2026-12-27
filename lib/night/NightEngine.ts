@@ -83,6 +83,11 @@ export class NightEngine {
   private gg = { value: 0 };
   private ggAt = -99;
   private at = 0;
+  private y = NaN; // the scroll, with its corners rounded off
+  private vy = 0;
+  private follow = 12;
+  private quick = { on: false, tried: false, n: 0, ms: 0 }; // 120 Hz for the projects
+  private sharpening = false;
   private intro = 0;
   private introOn = true;
   private pointer = new THREE.Vector2();
@@ -316,7 +321,8 @@ export class NightEngine {
     if (!this.running) return;
     this.raf = requestAnimationFrame(this.tick);
     // a 120 Hz phone would draw twice as often as the scene needs, and heat up for it
-    if (this.phone && now - this.last < 10) return;
+    if (this.phone && !this.quick.on && now - this.last < 10) return;
+    if (this.quick.on) this.pace(now - this.last);
     const real = (now - this.last) / 1000; // the true gap: a clamped one would hide stalls
     this.paced.frames++;
     this.paced.worst = Math.max(this.paced.worst, now - this.last);
@@ -328,15 +334,16 @@ export class NightEngine {
 
     // scroll → shot, eased. Reduced motion keeps the camera still and only
     // lets the hour change.
-    this.story.read(window.scrollY, this.goal);
+    const y = this.reduced ? window.scrollY : this.glide(window.scrollY, dt);
+    this.story.read(y, this.goal);
     if (this.reduced) {
       const { hour, veil } = this.goal;
       Object.assign(this.goal, gate, { hour, veil, fog: lerp(gate.fog, Math.log(0.0004), hour), neon: 1 });
     }
-    const k = this.reduced ? 1 : damp(5, dt);
+    const k = this.reduced ? 1 : damp(this.follow, dt);
     for (const key of shotKeys) s[key] = lerp(s[key], this.goal[key], k);
 
-    this.at = lerp(this.at, this.story.project(window.scrollY), damp(8, dt));
+    this.at = lerp(this.at, this.story.project(y), damp(this.follow * 2, dt));
 
     // the opening
     if (window.scrollY > 40) { this.hurry = true; this.paused = false; }
@@ -377,6 +384,11 @@ let turn = this.introOn ? -(Math.PI / 2) * (Math.floor(this.wait / 1.4) + ss(0.5
     if (this.city) this.city.root.position.y = 23 * ss(105, 185, this.camera.position.y) * open;
     this.ring?.update(this.at, ss(0, 1, s.ring), t, !this.reduced, dt);
     const screens = !!this.ring?.front.visible;
+    if (this.ring && !this.sharpening && (this.lens < 0.5 || screens)) {
+      this.sharpening = true;
+      void this.ring.sharpen(() => this.at);
+    }
+    if (this.phone) this.hasten(screens && this.ring!.focus > 0 && this.lens === 0);
     const code = this.code(s, h.lamps, open), crisp = screens || code;
     if (screens !== this.screens || crisp !== this.crisp) { this.screens = screens; this.crisp = crisp; if (!this.phone) this.resize(); }
 
@@ -409,6 +421,36 @@ let turn = this.introOn ? -(Math.PI / 2) * (Math.floor(this.wait / 1.4) + ss(0.5
     this.onFrame?.({ hour: s.hour, veil: s.veil, ring: s.ring, at: this.at, intro: this.intro / INTRO, load: this.load });
     if (this.whole) this.adapt(real);
   };
+
+  /** A thumb moves in little jerks. This follows it like a weight on a spring
+   *  that never overshoots, so speed always builds up and dies away. */
+  private glide(to: number, dt: number) {
+    const far = Math.abs(to - this.y);
+    if (!(far < this.h * 1.5)) { // the first frame, or a jump: cross over gently instead of racing through every scene
+      this.y = to; this.vy = 0; this.follow = 5;
+      return to;
+    }
+    this.follow = lerp(this.follow, 12, damp(1.5, dt));
+    const w = 18, x = this.y - to, c = (this.vy + w * x) * dt, e = Math.exp(-w * dt);
+    this.vy = (this.vy - w * c) * e;
+    return (this.y = to + (x + c) * e);
+  }
+
+  /** On a 120 Hz phone the projects may run at the screen's full rate: nothing
+   *  else on the page moves while they turn. One try; if it cannot keep up, an
+   *  even 60 looks better than an uneven 90. */
+  private hasten(here: boolean) {
+    const q = this.quick;
+    if (!here) q.on = false;
+    else if (!q.on && !q.tried && this.gov.tier !== "low") Object.assign(q, { on: true, n: 0, ms: 0 });
+  }
+  private pace(ms: number) {
+    const q = this.quick;
+    q.n++; q.ms += ms;
+    if (q.n < 40) return;
+    if (q.ms / q.n > 9.6) { q.on = false; q.tried = true; }
+    q.n = q.ms = 0;
+  }
 
   /** how far to what we are looking at: the box from outside, the frame in front when inside */
   private subject() {
