@@ -255,7 +255,7 @@ html:not(.n-flat) .n-proj:not(:first-child){opacity:0; pointer-events:none;}
   .n-pick{flex:none;}
   .n-paper{padding:26px 24px;}
   /* between the picture and the words */
-  .n-toasts{right:16px; top:calc(2svh + 35.75dvh);}
+  .n-toasts{right:16px; top:max(2svh + 35.75dvh, 71svh - 250px);}
   .n-bar::before{inset:0 0 -20px;}
   .n-toast{padding:4px 12px 5px; gap:1px; font-size:.8125rem;}
   .n-toast b{font-size:.9375rem;}
