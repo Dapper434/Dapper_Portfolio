@@ -7,7 +7,7 @@ import type { Tex } from "../tex";
 import { buildCode } from "./code";
 import { dull, facadeMaterial, FOG_NEEDS, STREET_FOG, type CityAir } from "./facade";
 import { AVENUE, FLOOR, KICC, plan, roofMap, type Block } from "./plan";
-import { buildStreet, buildTraffic, type Wet } from "./street";
+import { buildStreet, type Wet } from "./street";
 
 const M = new THREE.Matrix4();
 const Q = new THREE.Quaternion();
@@ -20,7 +20,7 @@ const C = new THREE.Color();
 export const MIRROR = 2;
 
 /** Nairobi at night after rain, 100 mm by 56 mm, in the hollow of the box. */
-export function buildCity(time: THREE.IUniform<number>, gg: THREE.IUniform<number>, tex: Tex, wet: Wet, plants: number, cars: boolean, front: Front, colours: Colours) {
+export function buildCity(time: THREE.IUniform<number>, gg: THREE.IUniform<number>, tex: Tex, wet: Wet, plants: number, front: Front, colours: Colours) {
   const root = new THREE.Group();
   const seen = new THREE.Group(); // reflected
   const rest = new THREE.Group();
@@ -99,7 +99,7 @@ export function buildCity(time: THREE.IUniform<number>, gg: THREE.IUniform<numbe
   const high = [...tops].sort((a, b) => b.y + b.h - a.y - a.h).slice(0, 46);
   high.forEach((b, i) => { place(masts, i, b.x + (r() - 0.5) * b.w * 0.5, FLOOR + b.y + b.h, b.z + (r() - 0.5) * b.d * 0.5, 1, 0.8 + r() * 1.8, 1); masts.setColorAt(i, C.set("#5b605d")); });
 
-  // ---- streets, lamps, traffic ----
+  // ---- streets, lamps, machine code ----
   rest.add(buildStreet(air, wet));
   const bulb = new THREE.MeshBasicMaterial({ color: colours.street });
   const LAMPS = 44;
@@ -113,8 +113,7 @@ export function buildCity(time: THREE.IUniform<number>, gg: THREE.IUniform<numbe
     place(poles, i, x, FLOOR, z, 1);
     poles.setColorAt(i, C.set("#3a3f3d"));
   }
-  if (cars) seen.add(buildTraffic(air, r));
-  const code = cars ? undefined : buildCode(air, front, r);
+  const code = buildCode(air, front, r);
 
   // ---- a handful of small shop signs, some asleep ----
   {

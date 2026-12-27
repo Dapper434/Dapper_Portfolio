@@ -3,7 +3,7 @@
 const TEST = process.env.NEXT_PUBLIC_TEST === "1";
 
 export function flags() {
-  if (!TEST) return { leaves: false, stats: false, drawer: false, cars: false };
+  if (!TEST) return { stats: false, drawer: false };
   const q = new URLSearchParams(window.location.search);
-  return { leaves: q.get("leaves") === "on", stats: q.has("stats"), drawer: q.has("drawer"), cars: q.get("road") === "cars" };
+  return { stats: q.has("stats"), drawer: q.has("drawer") };
 }

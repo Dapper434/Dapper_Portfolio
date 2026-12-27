@@ -128,7 +128,7 @@ export function facadeMaterial(air: CityAir, round: boolean) {
   return m;
 }
 
-/** plain things in the same street air: tanks, poles, cars, trees */
+/** plain things in the same street air: tanks, poles, trees */
 export function dull(air: CityAir, p: THREE.MeshLambertMaterialParameters) {
   const m = new THREE.MeshLambertMaterial(p);
   m.customProgramCacheKey = () => "dull";

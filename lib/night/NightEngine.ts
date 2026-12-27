@@ -4,7 +4,6 @@ import { buildCity, MIRROR } from "./city";
 import { FLOOR } from "./city/plan";
 import { Film } from "./film";
 import { buildForest, buildGround, makeAir, makeSpores, SUN } from "./forest";
-import { flags } from "../flags";
 import { buildDrawer } from "./drawer";
 import { clamp01, hours, lerp, setNight, ss } from "./hours";
 import { gate, shotKeys, type Shot } from "./path";
@@ -244,7 +243,7 @@ export class NightEngine {
       to.add(o);
       this.load += load;
     };
-    const city = buildCity(this.time, this.gg, tex, this.mirror.wet, TIERS.high.leaves, flags().cars, this.front, this.colours);
+    const city = buildCity(this.time, this.gg, tex, this.mirror.wet, TIERS.high.leaves, this.front, this.colours);
     this.cityRain = makeCityRain(TIERS.high.rain, city.roofs, FLOOR, this.colours.street);
     const both = new THREE.Group().add(city.root, city.walls);
     const parts = [add(both, b.root, 0.15).then(() => { this.city = city; this.spend(); })];
@@ -253,7 +252,7 @@ export class NightEngine {
     const trees = await buildForest(this.air, sheets, tex, this.phone);
     parts.push(add(trees.root, this.forest.root, 0.25).then(() => { this.renderer.shadowMap.needsUpdate = true; }));
     await breathe();
-    const ring = buildRing(shots, this.air, tex, flags().leaves, {
+    const ring = buildRing(shots, {
       small: Math.min(window.innerWidth, window.innerHeight) < 600,
       aniso: this.renderer.capabilities.getMaxAnisotropy(),
       pink: this.colours.edge.clone().convertLinearToSRGB(),
@@ -414,7 +413,7 @@ let turn = this.introOn ? -(Math.PI / 2) * (Math.floor(this.wait / 1.4) + ss(0.5
     this.post.render(this.scene, this.camera, t, this.lens, this.subject());
     if (this.crisp) {
       const top: THREE.Object3D[] = [];
-      if (code) top.push(this.city!.code!);
+      if (code) top.push(this.city!.code);
       if (screens) top.push(this.ring!.front);
       this.post.over(top, this.camera, this.front);
     }
