@@ -59,11 +59,14 @@ export class Film {
   private stage = new THREE.Scene();
   private m: Record<"down" | "bright" | "blur" | "finish" | "copy", THREE.ShaderMaterial>;
 
-  constructor(private r: THREE.WebGLRenderer, samples: number) {
+  constructor(private r: THREE.WebGLRenderer, samples: number, small = false) {
+    // half the memory traffic of half-float, which is what a phone runs out of first
+    const packed = small && !!r.getContext().getExtension("EXT_color_buffer_float");
+    const hdr = packed ? { format: THREE.RGBFormat, type: THREE.UnsignedInt101111Type } : { type: THREE.HalfFloatType };
     const depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType);
-    this.scene = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples, depthTexture });
+    this.scene = new THREE.WebGLRenderTarget(1, 1, { ...hdr, samples, depthTexture });
     this.print = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
-    this.t = [0, 1, 2, 3].map(() => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false }));
+    this.t = [0, 1, 2, 3].map(() => new THREE.WebGLRenderTarget(1, 1, { ...hdr, depthBuffer: false }));
     const mk = (fragmentShader: string, names: string[]) => new THREE.ShaderMaterial({
       vertexShader: vert, fragmentShader, depthTest: false, depthWrite: false, blending: THREE.NoBlending,
       uniforms: Object.fromEntries(names.map((n) => [n, { value: null as unknown }])),

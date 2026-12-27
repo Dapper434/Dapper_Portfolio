@@ -131,7 +131,8 @@ img, svg{display:block;}
 /* ---------- inside ---------- */
 .n-sec{min-height:200svh; padding:0 var(--edge-r) 0 var(--edge-l);}
 /* the words stay put while the scene moves behind them */
-.n-copy{max-width:33rem; position:sticky; top:0; height:100svh; padding:84px 0 40px; display:flex; flex-direction:column; justify-content:center;}
+/* dvh: as tall as what is showing now, so a hidden toolbar leaves no gap below the words */
+.n-copy{max-width:33rem; position:sticky; top:0; height:100svh; height:100dvh; padding:84px 0 40px; display:flex; flex-direction:column; justify-content:center;}
 .night h2{font-weight:900; font-size:clamp(1.9rem, 3.2vw, 2.75rem); line-height:1.12; letter-spacing:-.03em; text-wrap:balance;}
 .night h2.n-big{font-size:clamp(2.4rem, 4.9vw, 4.25rem); line-height:1.04; letter-spacing:-.04em;}
 .n-copy p{margin-top:22px; font-size:1.125rem; line-height:1.7; color:var(--ink-2); transition:color .7s ease;}
@@ -147,7 +148,7 @@ img, svg{display:block;}
 
 /* ---------- projects ---------- */
 .n-work{height:560svh;}
-.n-pin{position:sticky; top:0; height:100svh;}
+.n-pin{position:sticky; top:0; height:100svh; height:100dvh;}
 .n-pin::after{
   content:''; position:absolute; inset:auto 0 0; height:128px; pointer-events:none;
   background:linear-gradient(0deg, transparent, color-mix(in srgb, var(--n-veil) 90%, transparent) 26%, color-mix(in srgb, var(--n-veil) 90%, transparent) 46%, transparent);
@@ -163,10 +164,8 @@ html:not(.n-flat) .n-proj:not(:first-child){opacity:0; pointer-events:none;}
 /* the level read-out: which one, how far, and what it is built with */
 .n-hud{display:flex; align-items:center; gap:16px; margin-bottom:18px; font-family:var(--font-pixel), monospace; font-size:.9375rem; line-height:1; color:var(--ink);}
 .n-pips{display:flex; gap:4px;}
-.n-pips i{position:relative; width:22px; height:8px; background:color-mix(in srgb, var(--ink) 26%, transparent); overflow:hidden;}
-.n-pips i::after{content:''; position:absolute; inset:0; background:var(--accent-gold); transform:scaleX(0); transform-origin:0 50%; transition:transform .5s ease;}
-[data-found~="0"] .n-pips i:nth-child(1)::after, [data-found~="1"] .n-pips i:nth-child(2)::after, [data-found~="2"] .n-pips i:nth-child(3)::after,
-[data-found~="3"] .n-pips i:nth-child(4)::after, [data-found~="4"] .n-pips i:nth-child(5)::after{transform:none;}
+.n-pips i{width:22px; height:8px; background:color-mix(in srgb, var(--ink) 26%, transparent);}
+.n-pips i.on{background:var(--accent-gold);}
 .n-tags{list-style:none; display:flex; flex-wrap:wrap; gap:6px 16px; margin-top:18px; font-family:var(--font-pixel), monospace; font-size:.9375rem; line-height:1.3; color:var(--ink);}
 .n-proj .n-acts{margin-top:26px;}
 .n-picks{position:absolute; left:0; right:0; bottom:calc(26px + var(--foot)); display:flex; justify-content:center; gap:4px 26px; flex-wrap:wrap; padding:0 16px;}
@@ -178,7 +177,7 @@ html:not(.n-flat) .n-proj:not(:first-child){opacity:0; pointer-events:none;}
 .n-pick[aria-current="true"]{color:var(--ink); font-weight:700; border-bottom-color:var(--accent-gold);}
 
 /* ---------- morning ---------- */
-.n-kit{list-style:none; margin-top:26px; display:flex; flex-wrap:wrap; gap:6px 24px; font-size:clamp(1.25rem, 2vw, 1.6rem); font-weight:500; line-height:1.4; color:var(--ink-2);}
+.n-kit{list-style:none; margin-top:26px; display:flex; flex-wrap:wrap; gap:6px 24px; font-size:clamp(1.25rem, 2vw, 1.6rem); font-weight:500; line-height:1.4; color:color-mix(in srgb, var(--ink) 60%, var(--ink-2));}
 .n-kit .core{color:var(--ink); font-weight:900;}
 .n-resume{display:flex; justify-content:center; min-height:170svh; align-items:flex-start; padding-top:66svh;}
 .n-paper{
@@ -230,8 +229,8 @@ html:not(.n-flat) .n-proj:not(:first-child){opacity:0; pointer-events:none;}
   .n-hello p{margin-inline:auto;}
   .n-hello::before{inset:-50px -20px -40px;}
   .n-bar::before{background:linear-gradient(180deg, color-mix(in srgb, var(--n-veil) 92%, transparent), color-mix(in srgb, var(--n-veil) 72%, transparent) 60%, transparent);}
-  /* the lower right corner of the scene, clear of the words */
-  .n-toasts{bottom:auto; top:calc(47svh - 60px);}
+  /* under the menu, above the picture */
+  .n-toasts{bottom:auto; top:calc(80px + env(safe-area-inset-top, 0px));}
 }
 
 /* ---------- tablets ---------- */
@@ -255,14 +254,24 @@ html:not(.n-flat) .n-proj:not(:first-child){opacity:0; pointer-events:none;}
   .n-picks{justify-content:flex-start; flex-wrap:nowrap; overflow-x:auto; gap:20px; bottom:calc(16px + var(--foot)); padding:0 20px; scrollbar-width:none;}
   .n-pick{flex:none;}
   .n-paper{padding:26px 24px;}
-  .n-toasts{right:16px;}
+  /* between the picture and the words */
+  .n-toasts{right:16px; top:calc(17svh + 25.25dvh);}
+  .n-bar::before{inset:0 0 -20px;}
+  .n-toast{padding:6px 12px 7px; gap:3px; font-size:.8125rem;}
+  .n-toast b{font-size:.9375rem;}
+  .n-tags{gap:6px 12px; font-size:.8125rem;}
+  /* the address gets a row to itself, the two links share the next */
+  #contact .n-btn{flex:1 0 100%; text-align:center;}
+  #contact .n-acts{column-gap:32px;}
+  /* in the gap between the name and the clock */
+  .n-stats{left:50%; translate:-50% 0; top:calc(6px + env(safe-area-inset-top, 0px)); padding:3px 7px; font-size:10px; line-height:1.3; max-width:calc(100vw - 210px); white-space:pre-wrap; overflow-wrap:anywhere;}
   .n-note{padding:28px 24px;}
 }
 
 @media (max-aspect-ratio:95/100) and (max-height:700px){
-  .n-veil{background:linear-gradient(0deg, color-mix(in srgb, var(--n-veil) 95%, transparent) 0%, color-mix(in srgb, var(--n-veil) 90%, transparent) 58%, transparent 80%);}
+  .n-veil{background:linear-gradient(0deg, color-mix(in srgb, var(--n-veil) 95%, transparent) 0%, color-mix(in srgb, var(--n-veil) 90%, transparent) calc(58% - var(--ring, 0) * 6%), transparent calc(80% - var(--ring, 0) * 14%));}
+  .n-toasts{top:39svh;}
   .n-copy{padding-bottom:calc(20px + var(--foot));}
-  .n-toasts{top:calc(40svh - 64px);}
   .n-copy p{line-height:1.45; margin-top:10px;}
   .n-proj{bottom:calc(64px + var(--foot));}
   .n-proj h3{font-size:2rem;}

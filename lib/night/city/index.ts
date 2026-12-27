@@ -162,7 +162,7 @@ export function buildCity(time: THREE.IUniform<number>, gg: THREE.IUniform<numbe
   }
 
   // ---- roof gardens and a little ivy: the city stays green ----
-  const leafM = new THREE.MeshLambertMaterial({ map: tex.leaf, alphaTest: 0.45, side: THREE.DoubleSide, fog: false }); // the forest's teal mist does not belong in here
+  const leafM = new THREE.MeshLambertMaterial({ map: tex.leaf, alphaTest: 0.45, side: THREE.DoubleSide }); // in the mist like the roofs it grows on, or it turns to black specks at dawn
   sway(leafM, time, 0.1, "position.y");
   const leaves = many(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), leafM, plants);
   const greens = ["#2f3f26", "#263825", "#39482a", "#1f3022"];

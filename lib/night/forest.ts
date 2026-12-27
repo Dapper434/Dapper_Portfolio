@@ -152,7 +152,8 @@ export async function buildGround(air: Air, sheets: Sheets) {
   return root;
 }
 
-export async function buildForest(air: Air, sheets: Sheets, tex: Tex) {
+/** light: fewer triangles for a phone. The same trees in the same places. */
+export async function buildForest(air: Air, sheets: Sheets, tex: Tex, light = false) {
   const root = new THREE.Group();
   const r = rng(29);
   const rr = (a: number, b: number) => a + (b - a) * r();
@@ -173,7 +174,7 @@ export async function buildForest(air: Air, sheets: Sheets, tex: Tex) {
 
   // ---- trunks: buttressed at the root, no two alike ----
   const trunkGeo = (n: number) => {
-    const A = 30, B = 26, pos: number[] = [], uv: number[] = [], idx: number[] = [];
+    const A = light ? 18 : 30, B = light ? 14 : 26, pos: number[] = [], uv: number[] = [], idx: number[] = [];
     const lobes = [0, 1, 2].map((k) => [3 + k * 2 + (n % 2), rr(0, 6.28), rr(0.5, 1)]);
     const lean = rr(-0.06, 0.06);
     for (let j = 0; j <= B; j++) for (let i = 0; i <= A; i++) {
@@ -217,7 +218,7 @@ export async function buildForest(air: Air, sheets: Sheets, tex: Tex) {
   }
 
   // ---- the fallen log, and cushions of moss: real depth, grown in layers ----
-  const SHELLS = 8;
+  const SHELLS = light ? 4 : 8;
   const furM = nat({}, { shell: true });
   const fur = (g: THREE.BufferGeometry, wrap?: [number, number]) => {
     const f = g.clone(), p = f.attributes.position, uv = f.attributes.uv;
@@ -230,7 +231,7 @@ export async function buildForest(air: Air, sheets: Sheets, tex: Tex) {
     root.add(m);
   };
   {
-    const A = 40, B = 46, L = 640, pos: number[] = [], uv: number[] = [], idx: number[] = [];
+    const A = light ? 26 : 40, B = light ? 30 : 46, L = 640, pos: number[] = [], uv: number[] = [], idx: number[] = [];
     for (let j = 0; j <= B; j++) for (let i = 0; i <= A; i++) {
       const t = j / B, a = (i / A) * Math.PI * 2;
       const torn = Math.max(0, (t - 0.965) / 0.035); // the broken end
@@ -253,7 +254,7 @@ export async function buildForest(air: Air, sheets: Sheets, tex: Tex) {
     fur(g, [2, 3.4]);
   }
   for (const [x, z, w, h] of [[118, 62, 30, 11], [-128, 118, 36, 12], [168, -36, 42, 15], [-92, -104, 50, 20], [-215, 96, 64, 22], [262, 70, 46, 14], [70, -148, 62, 22], [-30, 128, 26, 9], [330, -150, 74, 24], [150, 148, 40, 12]]) {
-    const g = new THREE.SphereGeometry(1, 30, 14, 0, Math.PI * 2, 0, Math.PI / 2);
+    const g = new THREE.SphereGeometry(1, light ? 20 : 30, light ? 9 : 14, 0, Math.PI * 2, 0, Math.PI / 2);
     const p = g.attributes.position;
     for (let i = 0; i < p.count; i++) {
       const a = Math.atan2(p.getZ(i), p.getX(i)), k = 1 + 0.16 * Math.sin(a * 2 + x) + 0.1 * Math.sin(a * 5 + z);
@@ -270,7 +271,7 @@ export async function buildForest(air: Air, sheets: Sheets, tex: Tex) {
   await breathe();
   // ---- sword fern ----
   const frond = (u0: number, stiff: number) => {
-    const N = 13, pos: number[] = [], uv: number[] = [], idx: number[] = [];
+    const N = light ? 7 : 13, pos: number[] = [], uv: number[] = [], idx: number[] = [];
     let y = 0, z = 0;
     for (let i = 0; i <= N; i++) {
       const t = i / N, a = stiff - 1.75 * Math.pow(t, 1.35);

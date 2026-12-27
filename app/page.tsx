@@ -66,12 +66,12 @@ export default function Night() {
           <div className="n-pin">
             <h2 className="n-sr">Stuff I&apos;ve actually shipped</h2>
             <div className="n-stack">
-              {projects.map((p) => (
+              {projects.map((p, i) => (
                 <article className="n-proj" key={p.n}>
                   <Image src={p.shot} alt={p.shotAlt} width={2560} height={1280} quality={90} sizes="(max-width: 860px) 100vw, 50vw" />
                   <div className="n-hud">
                     <span>LEVEL {p.n}/{String(projects.length).padStart(2, "0")}</span>
-                    <span className="n-pips" aria-hidden="true">{projects.map((q) => <i key={q.n} />)}</span>
+                    <span className="n-pips" aria-hidden="true">{projects.map((q, k) => <i key={q.n} className={k <= i ? "on" : undefined} />)}</span>
                   </div>
                   {p.award && <p className="n-award">{p.award}</p>}
                   <h3>{p.name}</h3>

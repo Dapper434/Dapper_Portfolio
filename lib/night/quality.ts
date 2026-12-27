@@ -7,6 +7,15 @@ export const TIERS: Record<Tier, Setting> = {
   medium: { pixels: 1.5e6, ratio: 1.5, mirror: 3, focus: true, bloom: true, leaves: 2600, rain: 700, fog: 3 },
   low: { pixels: 0.95e6, ratio: 1.5, mirror: 0, focus: false, bloom: false, leaves: 1400, rain: 350, fog: 1 },
 };
+/** A phone's chip pays for every pixel and every triangle, and slows as it warms.
+ *  It starts where it can stay, instead of falling there in front of the visitor. */
+const PHONE: Record<Tier, Setting> = {
+  high: { pixels: 0.6e6, ratio: 1.3, mirror: 0, focus: true, bloom: true, leaves: 1400, rain: 350, fog: 2 },
+  medium: { pixels: 0.45e6, ratio: 1.2, mirror: 0, focus: false, bloom: true, leaves: 1400, rain: 350, fog: 2 },
+  low: { pixels: 0.35e6, ratio: 1, mirror: 0, focus: false, bloom: false, leaves: 900, rain: 220, fog: 1 },
+};
+export const isPhone = () => matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 600;
+export const spending = (t: Tier, phone: boolean) => (phone ? PHONE : TIERS)[t];
 const ORDER: Tier[] = ["low", "medium", "high"];
 
 /** a first guess from the device; the frame times decide after that */

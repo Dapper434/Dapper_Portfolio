@@ -55,6 +55,9 @@ export default function Stage() {
     const picks = Array.from(document.querySelectorAll<HTMLButtonElement>(".n-pick"));
     const secs = Array.from(document.querySelectorAll<HTMLElement>(".n-sec:has(> .n-copy)")).map((el) => ({ el, copy: el.firstElementChild as HTMLElement }));
     const clock = document.getElementById("n-clock");
+    const bar = document.querySelector<HTMLElement>(".n-bar")!;
+    const paper = document.querySelector<HTMLElement>(".n-paper")!;
+    const row = document.querySelector<HTMLElement>(".n-picks")!;
     let front = -1;
     let since = 0;
     let shown = "";
@@ -66,7 +69,7 @@ export default function Stage() {
       const flat = reduced || failed.current || window.innerHeight < 440;
       if (flat === root.classList.contains("n-flat")) return;
       root.classList.toggle("n-flat", flat);
-      [...cards, ...secs.map((s) => s.copy)].forEach((el) => el.removeAttribute("style"));
+      [...cards, ...secs.map((s) => s.copy), paper, row].forEach((el) => el.removeAttribute("style"));
       front = -1;
       story.measure();
     };
@@ -97,11 +100,18 @@ export default function Stage() {
         const o = clamp01((0.62 - r.top / vh) / 0.42) * clamp01((r.bottom / vh - 0.5) / 0.4);
         s.copy.style.opacity = o.toFixed(3);
       }
+      // the card goes before it can slide under the menu
+      const top = paper.getBoundingClientRect().top - bar.offsetHeight;
+      paper.style.opacity = clamp01((top + 6) / 70).toFixed(3);
+      // the last project leaves with its picture still behind it: fade the words, not over it
+      const rest = work.getBoundingClientRect();
+      const stay = clamp01((rest.bottom / vh - 0.8) / 0.2);
+      row.style.opacity = stay.toFixed(3);
       const i = Math.round(f.at);
       const near = 1 - Math.abs(f.at - i) * 2;
       cards.forEach((c, k) => {
         // faded, not hidden: the keyboard and screen readers still reach all five
-        const o = k === i ? clamp01(near * 1.7 - 0.25) : 0;
+        const o = k === i ? clamp01(near * 1.7 - 0.25) * stay : 0;
         c.style.opacity = o.toFixed(3);
         c.style.transform = `translateY(${((i - f.at) * 90).toFixed(1)}px)`;
         c.style.pointerEvents = o > 0.5 ? "auto" : "none";
@@ -113,11 +123,9 @@ export default function Stage() {
         since = now;
         picks.forEach((p, k) => p.setAttribute("aria-current", String(k === i)));
         // on a phone the row is wider than the screen: keep the current one in sight
-        const row = picks[i].parentElement!;
         if (row.scrollWidth > row.clientWidth) row.scrollTo({ left: picks[i].offsetLeft - (row.clientWidth - picks[i].offsetWidth) / 2, behavior: reduced ? "auto" : "smooth" });
       }
-      const r = work.getBoundingClientRect();
-      if (near < 0.6 || r.top > vh * 0.15 || r.bottom < vh * 0.6) since = now;
+      if (near < 0.6 || rest.top > vh * 0.15 || rest.bottom < vh * 0.9) since = now;
       else if (now - since > LOOK) game.visit(i);
     };
 
@@ -152,6 +160,7 @@ export default function Stage() {
       if (root.classList.contains("n-flat") || !el.matches(":focus-visible")) return;
       const k = cards.findIndex((c) => c.contains(el));
       if (k >= 0) return void (Math.abs(story.project(window.scrollY) - k) > 0.05 && glide(story.scrollFor(k)));
+      if (paper.contains(el)) return void (Number(paper.style.opacity) < 0.95 && glide(paper.getBoundingClientRect().top + window.scrollY - window.innerHeight / 2));
       const s = secs.find((x) => x.copy.contains(el));
       if (s && Number(s.copy.style.opacity) < 0.95) glide(s.el.offsetTop + (s.el.offsetHeight - window.innerHeight) / 2);
     };
@@ -235,6 +244,7 @@ export default function Stage() {
           opening={start.opening && life === 0}
           onEngine={(e) => {
             engine.current = e;
+            if (start.stats) Object.assign(window, { night: e }); // test builds: for measuring
             Object.assign(e, { hurry: hurry.current, paused: lock, drawer: game.all() });
             if (isOpen()) e.skip();
           }}
@@ -244,7 +254,7 @@ export default function Stage() {
           onFail={giveUp}
         />
       )}
-      {start?.stats && <Stats read={() => engine.current?.info()} />}
+      {start?.stats && <Stats engine={() => engine.current} />}
       <div ref={veil} className="n-veil" aria-hidden="true" />
 
       {!open && (

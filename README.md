@@ -48,8 +48,10 @@ To see the opening again, clear this site's storage or use a private window.
 
     NEXT_PUBLIC_TEST=1 npm run build
 
-- `?stats` shows live frame rate, quality level and resolution, and the measured
-  luminance of the city against its ceiling and the pink frame edge.
+- `?stats` shows live frame rate, quality level and resolution. At the end of the
+  page it adds up every scene, so one screenshot reports a whole visit.
+- `?stats=light` also measures the luminance of the city against its ceiling and
+  the pink frame edge. It slows a phone down, so leave it off when timing.
 - `?leaves=on` puts the leaves back round the project screens.
 - `?road=cars` brings the car lights back in place of the code.
 - `?drawer` opens the drawer without clearing the levels: `/?drawer#contact`.
