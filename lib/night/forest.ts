@@ -400,6 +400,14 @@ export async function buildForest(air: Air, sheets: Sheets, tex: Tex) {
     root.add(hills);
   }
 
+  // ---- where the redwoods thin out, the highlands begin: a few acacias ----
+  {
+    const m = nat({ map: tex.acacia, color: "#33443d", alphaTest: 0.35, side: THREE.DoubleSide }, { far: 0.62 });
+    const spots = [[-250, -2550, 620], [560, -2900, 760], [-20, -3500, 820], [940, -3700, 980], [-560, -3300, 700]];
+    const a = inst(new THREE.PlaneGeometry(1.33, 1).translate(0, 0.5, 0), m, spots.length, false);
+    spots.forEach(([x, z, s], i) => { put(a, i, x, lay(x, z) - 20, z, 0, i % 2 ? Math.PI : 0, 0, s); a.setColorAt(i, C.set("#ffffff")); });
+  }
+
   // ---- mist lying between the rows of trees ----
   const veil = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide,

@@ -4,6 +4,9 @@ import { buildCity, MIRROR } from "./city";
 import { FLOOR } from "./city/plan";
 import { Film } from "./film";
 import { buildForest, buildGround, makeAir, makeSpores, SUN } from "./forest";
+import { flags } from "../flags";
+import { buildDrawer } from "./drawer";
+import { clamp01, hours, lerp, ss } from "./hours";
 import { gate, shotKeys, type Shot } from "./path";
 import { Mirror } from "./mirror";
 import { Governor, guess, TIERS } from "./quality";
@@ -15,32 +18,18 @@ import { makeCityRain, makeFireflies, makeRain } from "./weather";
 
 export type NightFrame = { hour: number; veil: number; ring: number; at: number; intro: number; load: number };
 
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
-const ss = (a: number, b: number, x: number) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const damp = (k: number, dt: number) => 1 - Math.exp(-k * dt);
 const inOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 /** seconds: the dial turns, then the lid opens while the camera backs off */
 export const INTRO = 3.6;
 
-// above the city: 2am rain, first light, sunrise
-const SKY = [
-  { low: "#1f342b", high: "#0a120e" },
-  { low: "#b97f6e", high: "#3d5652" },
-  { low: "#ffd0a4", high: "#a3bdb4" },
-].map((s) => ({ low: new THREE.Color(s.low), high: new THREE.Color(s.high) }));
-
-// in the forest: moonlit mist, blue hour, then a low gold sun through pale mist
-const WOOD = [
-  { low: "#5c8280", high: "#14282a", sun: "#a9cfd0", glow: "#7fa9a8" },
-  { low: "#7d9c99", high: "#2a3f3c", sun: "#cbd9cf", glow: "#b4c6ba" },
-  { low: "#9ab8b1", high: "#587a73", sun: "#ffd9a0", glow: "#ffe2b0" },
-].map((s) => ({ low: new THREE.Color(s.low), high: new THREE.Color(s.high), sun: new THREE.Color(s.sun), glow: new THREE.Color(s.glow) }));
-
 export class NightEngine {
   onFrame: ((f: NightFrame) => void) | null = null;
   hurry = false; // held button, or the visitor started scrolling
+  paused = false; // the visitor is working the combination instead
+  dialAt = 0; // where they have turned it, in radians
+  drawer = false; // all five projects found
 
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
@@ -73,8 +62,8 @@ export class NightEngine {
   ];
   private sky!: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
   private hemi = new THREE.HemisphereLight("#9db8a8", "#2a3329", 0.5);
-  private moon = new THREE.DirectionalLight("#b7cfc4", 0.6);
-  private sun = new THREE.DirectionalLight("#ffd9a0", 0);
+  // the moon and the sun are the same light, from the same gap in the canopy
+  private key = new THREE.DirectionalLight("#a9cfd0", 1);
   // pink at the dial while the box is shut, the city's own amber once it opens
   private neon = new THREE.PointLight("#FF5277", 0, 300, 1);
   private dial = new THREE.MeshBasicMaterial({ color: "#FF5277", fog: false });
@@ -85,6 +74,12 @@ export class NightEngine {
   private cityLow = new THREE.Color();
   private tmp = new THREE.Color();
 
+  private tray!: ReturnType<typeof buildDrawer>;
+  private trayK = 0;
+  private trayAt = 0;
+  private eased = false;
+  private gg = { value: 0 };
+  private ggAt = -99;
   private at = 0;
   private intro = 0;
   private introOn = true;
@@ -127,15 +122,14 @@ export class NightEngine {
     scene.environment = bakeStudio(this.renderer);
     scene.environmentIntensity = 0.5;
     scene.fog = new THREE.FogExp2("#1f342b", 0.0006);
-    this.moon.position.set(-300, 500, 260);
-    this.sun.position.copy(SUN).multiplyScalar(1600);
-    this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(2048, 2048);
-    Object.assign(this.sun.shadow.camera, { left: -760, right: 760, top: 620, bottom: -620, near: 100, far: 3200 });
-    this.sun.shadow.bias = -0.0006;
-    this.sun.shadow.normalBias = 1.2;
+    this.key.position.copy(SUN).multiplyScalar(1600);
+    this.key.castShadow = true;
+    this.key.shadow.mapSize.set(2048, 2048);
+    Object.assign(this.key.shadow.camera, { left: -760, right: 760, top: 620, bottom: -620, near: 100, far: 3200 });
+    this.key.shadow.bias = -0.0006;
+    this.key.shadow.normalBias = 1.2;
     this.neon.position.set(0, 92, 10);
-    for (const l of [this.hemi, this.moon, this.sun, this.neon]) { l.layers.enable(MIRROR); scene.add(l); }
+    for (const l of [this.hemi, this.key, this.neon]) { l.layers.enable(MIRROR); scene.add(l); }
     this.load = 0.1;
     const tex = await painted;
     this.load = 0.2;
@@ -152,6 +146,8 @@ export class NightEngine {
     this.boxRoot = b.root;
     this.crest = b.crest;
     this.lid = b.parts.find((p) => p.id === "lid")!;
+    this.tray = buildDrawer(mats);
+    b.root.add(this.tray.root);
     scene.add(b.root);
     const shade = new THREE.Mesh(
       new THREE.PlaneGeometry(260, 200).rotateX(-Math.PI / 2),
@@ -197,7 +193,7 @@ export class NightEngine {
     this.sky.layers.enable(MIRROR);
     scene.add(this.sky);
 
-    window.addEventListener("resize", this.resize);
+    window.addEventListener("resize", this.onResize);
     window.addEventListener("pointermove", this.onPointer, { passive: true });
     this.aim(this.shot, this.introOn ? 0 : 1, 0);
     const ground = await buildGround(this.air, sheets);
@@ -229,7 +225,7 @@ export class NightEngine {
       to.add(o);
       this.load += load;
     };
-    const city = buildCity(this.time, tex, this.mirror.wet, TIERS.high.leaves);
+    const city = buildCity(this.time, this.gg, tex, this.mirror.wet, TIERS.high.leaves);
     this.cityRain = makeCityRain(TIERS.high.rain, city.roofs, FLOOR);
     const both = new THREE.Group().add(city.root, city.walls);
     const parts = [add(both, b.root, 0.15).then(() => { this.city = city; this.spend(); })];
@@ -238,7 +234,7 @@ export class NightEngine {
     const trees = await buildForest(this.air, sheets, tex);
     parts.push(add(trees.root, this.forest.root, 0.25).then(() => { this.renderer.shadowMap.needsUpdate = true; }));
     await breathe();
-    const ring = buildRing(shots, this.time, tex);
+    const ring = buildRing(shots, this.air, tex, flags().leaves);
     ring.root.position.y = 31;
     parts.push(add(ring.root, b.root, 0.1).then(() => { this.ring = ring; }));
     await Promise.all(parts);
@@ -246,17 +242,31 @@ export class NightEngine {
     this.whole = true;
   }
 
+  /** good game: the city's windows say so for a few seconds */
+  cheer() { this.ggAt = performance.now() / 1000; }
+
+  /** for ?stats */
+  info() { return `${this.gov.tier}, resolution ${this.dpr.toFixed(2)}, ${this.renderer.domElement.width}x${this.renderer.domElement.height}`; }
+
   skip() { this.intro = INTRO; this.introOn = false; }
 
   private resize = () => {
-    this.w = window.innerWidth;
-    this.h = window.innerHeight;
+    // the canvas is as tall as the largest viewport, so a phone hiding its
+    // toolbar mid-scroll changes nothing here
+    const el = this.renderer.domElement;
+    this.w = el.clientWidth || window.innerWidth;
+    this.h = el.clientHeight || window.innerHeight;
     this.renderer.setPixelRatio(this.dpr * this.soft);
     this.renderer.setSize(this.w, this.h, false);
     this.mirror.setSize(this.w * this.dpr, this.h * this.dpr);
     this.post.setSize(Math.floor(this.w * this.dpr * this.soft), Math.floor(this.h * this.dpr * this.soft));
     this.camera.aspect = this.w / this.h;
-    this.story.measure();
+  };
+  private onResize = () => {
+    const el = this.renderer.domElement;
+    if (el.clientWidth === this.w && el.clientHeight === this.h) return;
+    this.spend(this.keep);
+    this.resize();
   };
 
   private onPointer = (e: PointerEvent) => {
@@ -278,7 +288,7 @@ export class NightEngine {
     this.story.read(window.scrollY, this.goal);
     if (this.reduced) {
       const { hour, veil } = this.goal;
-      Object.assign(this.goal, gate, { hour, veil, fog: lerp(gate.fog, Math.log(0.00023), hour), neon: 1 - hour });
+      Object.assign(this.goal, gate, { hour, veil, fog: lerp(gate.fog, Math.log(0.0004), hour), neon: 1 });
     }
     const k = this.reduced ? 1 : damp(5, dt);
     for (const key of shotKeys) s[key] = lerp(s[key], this.goal[key], k);
@@ -286,13 +296,21 @@ export class NightEngine {
     this.at = lerp(this.at, this.story.project(window.scrollY), damp(8, dt));
 
     // the opening
-    if (window.scrollY > 40) this.hurry = true;
+    if (window.scrollY > 40) { this.hurry = true; this.paused = false; }
     if (!this.whole && this.introOn && this.intro < INTRO) this.wait += dt;
     // the dial cannot give until there is a world behind the lid
-    if (this.intro < INTRO) this.intro = Math.min(this.whole ? INTRO : 0.45, this.intro + dt * (this.hurry ? 2.6 : 1));
+    if (this.intro < INTRO) this.intro = Math.min(this.paused ? Math.max(0.45, this.intro) : this.whole ? INTRO : 0.45, this.intro + dt * (this.hurry ? 2.6 : 1));
     const open = ss(1.35, 3.3, this.intro);
     const back = inOut(clamp01((this.intro - 0.5) / 2.7));
-    this.crest.rotation.z = this.introOn ? -(Math.PI / 2) * (Math.floor(this.wait / 1.4) + ss(0.5, 0.95, (this.wait / 1.4) % 1) + ss(0.5, 0.8, this.intro) + ss(0.9, 1.2, this.intro)) : 0;
+let turn = this.introOn ? -(Math.PI / 2) * (Math.floor(this.wait / 1.4) + ss(0.5, 0.95, (this.wait / 1.4) % 1) + ss(0.5, 0.8, this.intro) + ss(0.9, 1.2, this.intro)) : 0;
+    if (this.paused) this.eased = true;
+    if (this.eased) {
+      // follow the visitor's hand, then settle back; the dial looks the same every quarter turn
+      const now = this.crest.rotation.z, step = this.paused ? Math.PI * 2 : Math.PI / 2;
+      const d = (this.paused ? -this.dialAt : turn) - now;
+      turn = now + (d - Math.round(d / step) * step) * damp(12, dt);
+    }
+    this.crest.rotation.z = turn;
 
     // the lid turns on its back edge
     const lid = open * s.lid;
@@ -303,7 +321,15 @@ export class NightEngine {
 
     this.light(s, t, open);
     this.aim(s, back, dt);
-    this.city?.update(1 - ss(0.55, 0.95, s.hour), s.neon * open, ss(0.5, 1, s.hour), this.cityLow, 1 - ss(0.3, 0.62, s.hour), ss(70, 130, this.camera.position.y) * (1 - ss(0.5, 0.8, s.hour)));
+    const h = hours(s.hour);
+    this.city?.update(h.lamps, h.day, this.cityLow, h.rain, ss(70, 130, this.camera.position.y) * (1 - ss(0.5, 0.8, s.hour)));
+    const g0 = now / 1000 - this.ggAt;
+    this.gg.value = this.reduced ? (g0 < 7 ? 1 : 0) : ss(0, 0.4, g0) * (1 - ss(6.4, 7, g0));
+    // the drawer comes out once the lid is down and the morning is in
+    const slide = this.drawer && lid < 0.02 && s.hour > 0.9 ? 1 : 0;
+    this.trayK = this.reduced ? slide : lerp(this.trayK, slide, damp(2.6, dt));
+    this.tray.update(this.trayK);
+    if (Math.abs(this.trayK - this.trayAt) > 0.08) { this.trayAt = this.trayK; this.renderer.shadowMap.needsUpdate = true; }
     // from outside, the city stands higher in the box so its lights show over the rim
     if (this.city) this.city.root.position.y = 23 * ss(105, 185, this.camera.position.y) * open;
     this.ring?.update(this.at, ss(0, 1, s.ring), t, !this.reduced);
@@ -322,10 +348,10 @@ export class NightEngine {
     if (this.whole) this.adapt(real);
   };
 
+  /** one light, one hour: see hours.ts for how the night changes */
   private light(s: Shot, t: number, open: number) {
-    const h = s.hour;
-    const first = ss(0.3, 0.72, h);
-    const dawn = ss(0.68, 1, h);
+    const h = hours(s.hour);
+    const { first, dawn } = h;
     const inside = ss(66, 48, this.camera.position.y) * (this.insideBox(4) ? 1 : 0);
     const out = 1 - inside;
     this.lens = out;
@@ -334,44 +360,43 @@ export class NightEngine {
       this.soft = soft;
       this.resize();
     }
-    this.low.copy(SKY[0].low).lerp(SKY[1].low, first).lerp(SKY[2].low, dawn);
-    this.high.copy(SKY[0].high).lerp(SKY[1].high, first).lerp(SKY[2].high, dawn);
+    h.sky("low", this.low);
+    h.sky("high", this.high);
     this.cityLow.copy(this.low);
-    const three = (k: "low" | "high" | "sun" | "glow", c: THREE.Color) => c.copy(WOOD[0][k]).lerp(WOOD[1][k], first).lerp(WOOD[2][k], dawn);
-    this.low.lerp(three("low", this.tmp), out);
-    this.high.lerp(three("high", this.tmp), out);
+    this.low.lerp(h.wood("low", this.tmp), out);
+    this.high.lerp(h.wood("high", this.tmp), out);
     const air = this.air;
     air.haze.value.copy(this.low);
-    three("glow", air.glow.value);
+    h.wood("glow", air.glow.value);
     air.glowK.value = out * lerp(0.55, 1, dawn);
-    air.beam.value = lerp(0.1, 0.085, first) + dawn * 0.3;
+    // the shafts are there all night; morning only warms and lifts them
+    air.beam.value = lerp(0.1, 0.12, first) + dawn * 0.26;
     const fog = this.scene.fog as THREE.FogExp2;
     fog.density = Math.exp(s.fog);
     fog.color.copy(this.low);
-    this.hemi.intensity = lerp(0.75, 1.5, first) + dawn * 1.2 + inside * 0.5;
-    this.hemi.color.set("#a9c4b4").lerp(new THREE.Color("#ffe3cb"), dawn);
-    this.moon.intensity = (0.95 * (1 - first) + 0.25) * lerp(1, 0.5, out);
-    // moonlight, then sun, from the same gap in the canopy
-    three("sun", this.sun.color);
-    this.sun.intensity = lerp(1.5, 1.9, first) * out + dawn * 3.2;
-    air.sun.value.copy(this.sun.color).multiplyScalar(this.sun.intensity * 0.42);
+    this.hemi.intensity = lerp(1.05, 1.6, first) + dawn * 1.2 + inside * lerp(0.75, 0.5, first);
+    this.hemi.color.set("#a9c4b4").lerp(this.tmp.set("#f6e9cf"), dawn);
+    h.wood("sun", this.key.color);
+    this.key.intensity = lerp(1.5, 1.9, first) * lerp(0.55, 1, out) + dawn * 3;
+    air.sun.value.copy(this.key.color).multiplyScalar(this.key.intensity * 0.42);
     const grey = (this.low.r + this.low.g + this.low.b) / 3;
     air.sky.value.copy(this.low).lerp(this.tmp.setRGB(grey, grey, grey), 0.55).multiplyScalar(lerp(2.7, 1.9, first) - dawn * 0.4);
     air.earth.value.set("#6b5138").multiplyScalar(lerp(0.6, 0.8, first) + dawn * 0.5);
-    this.scene.environmentIntensity = lerp(0.6, 0.95, dawn);
+    this.scene.environmentIntensity = lerp(0.72, 0.95, dawn);
 
-    // a slow pulse while the box is shut, then steady
+    // the neon: a slow pulse while the box is shut, then steady, then out
     const pulse = this.reduced ? 1 : lerp(0.62 + 0.38 * Math.sin(t * 5), 0.97 + 0.03 * Math.sin(t * 9), open);
-    const on = s.neon * pulse * (1 - dawn * 0.9);
-    this.rim.color.set("#FF5277").multiplyScalar(0.08 + 0.62 * on);
-    this.dial.color.set("#FF5277").multiplyScalar(0.12 + 3.4 * on);
+    const on = s.neon * pulse * h.neon;
+    const unlit = this.tmp.set("#5b4643").multiplyScalar(0.35 + 0.5 * dawn);
+    this.rim.color.set("#FF5277").multiplyScalar(0.7 * on).add(unlit.clone().multiplyScalar(1 - on));
+    this.dial.color.set("#FF5277").multiplyScalar(3.5 * on).add(unlit.multiplyScalar(1 - on));
     this.neon.color.set("#FF5277").lerp(this.tmp.set("#ffb060"), open);
     this.neon.position.set(0, lerp(80, 74, open), lerp(6, -4, open));
     this.neon.intensity = lerp(170, 70, open) * on * (1 - inside);
+    // leaves never turn pink: they only see the box once its light is amber
+    air.neon.value.copy(this.neon.color).multiplyScalar(0.55 * on * open);
 
-    air.neon.value.copy(this.neon.color).multiplyScalar(0.55 * on);
-
-    const wet = this.reduced ? 0 : 1 - ss(0.3, 0.62, h);
+    const wet = this.reduced ? 0 : h.rain;
     const cam = this.camera.position;
     if (this.cityRain) {
       this.cityRain.visible = wet > 0.01 && inside > 0.5;
@@ -464,7 +489,7 @@ export class NightEngine {
     this.mirror.dispose();
     this.running = false;
     cancelAnimationFrame(this.raf);
-    window.removeEventListener("resize", this.resize);
+    window.removeEventListener("resize", this.onResize);
     window.removeEventListener("pointermove", this.onPointer);
     this.post.dispose();
     this.scene.traverse((o) => (o as THREE.Mesh).geometry?.dispose());

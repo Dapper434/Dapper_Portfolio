@@ -1,3 +1,4 @@
+import Drawer from "@/components/Drawer";
 import Stage from "@/components/Stage";
 import { contact, projects, toolkit } from "@/lib/content";
 
@@ -5,11 +6,12 @@ export default function Night() {
   return (
     <div className="night">
       <noscript><style>{".n-opening{display:none!important}.n-hello,.n-down{opacity:1!important}"}</style></noscript>
+      <a className="n-jump" href="#inside">skip to content</a>
       <Stage />
 
       <header className="n-bar">
         <a className="n-mark" href="#gate">kevin</a>
-        <nav className="n-menu">
+        <nav className="n-menu" aria-label="Main">
           <a href="#about">about</a>
           <a href="#work">work</a>
           <a href="#resume">résumé</a>
@@ -67,13 +69,17 @@ export default function Night() {
                 <article className="n-proj" key={p.n}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={p.shot} alt={p.shotAlt} width={960} height={480} loading="lazy" decoding="async" />
+                  <div className="n-hud">
+                    <span>LEVEL {p.n}/{String(projects.length).padStart(2, "0")}</span>
+                    <span className="n-pips" aria-hidden="true">{projects.map((q) => <i key={q.n} />)}</span>
+                  </div>
                   {p.award && <p className="n-award">{p.award}</p>}
                   <h3>{p.name}</h3>
                   <p>{p.blurb}</p>
                   <ul className="n-tags">{p.tags.map((t) => <li key={t}>{t.toLowerCase()}</li>)}</ul>
                   <div className="n-acts">
-                    <a className="n-btn" href={p.href} target="_blank" rel="noopener noreferrer" aria-label={`Open ${p.name}, live site`}>open it</a>
-                    <a className="n-link" href={p.code} target="_blank" rel="noopener noreferrer" aria-label={`${p.name}, code on GitHub`}>view code</a>
+                    <a className="n-btn" href={p.href} target="_blank" rel="noopener noreferrer">open it<span className="n-sr">, {p.name} live site</span></a>
+                    <a className="n-link" href={p.code} target="_blank" rel="noopener noreferrer">view code<span className="n-sr"> for {p.name} on GitHub</span></a>
                   </div>
                 </article>
               ))}
@@ -112,6 +118,7 @@ export default function Night() {
               <a className="n-link" href={contact.github} target="_blank" rel="noopener noreferrer">github</a>
               <a className="n-link" href={contact.linkedin} target="_blank" rel="noopener noreferrer">linkedin</a>
             </div>
+            <Drawer />
           </div>
         </section>
       </main>

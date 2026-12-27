@@ -14,8 +14,10 @@ export class Story {
   constructor(readonly count: number) {}
 
   measure = () => {
-    const vh = window.innerHeight;
+    // the height a section calls 100svh: it does not change as toolbars come and go
+    const vh = document.getElementById("gate")?.offsetHeight || window.innerHeight;
     const tall = window.innerWidth / vh < 0.95;
+    const lift = tall && vh < 700 ? 0.055 : 0; // little phones: the words need more of the screen
     const xs: number[] = [];
     const shots: Shot[] = [];
     for (const c of cues) {
@@ -24,7 +26,8 @@ export class Story {
       const r = el.getBoundingClientRect();
       const x = r.top + window.scrollY + c.at * r.height - vh / 2;
       xs.push(xs.length ? Math.max(x, xs[xs.length - 1] + 1) : x);
-      shots.push(tall ? { ...c.shot, ox: 0, ...c.phone } : c.shot);
+      const shot = tall ? { ...c.shot, ox: 0, ...c.phone } : c.shot;
+      shots.push(lift && shot.veil ? { ...shot, oy: shot.oy + lift } : shot);
     }
     if (xs.length > 1) this.path.set(xs, shots);
     const work = document.getElementById("work");

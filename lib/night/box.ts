@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { engraveFrame, engraveRing } from "./engrave";
 import { palette } from "./palette";
 import outlines from "./outlines.json";
 import type { Tex } from "./tex";
@@ -35,7 +36,7 @@ export type Part = {
 export const BOX = { w: 120, d: 76, h: 64 };
 
 /** extruded slab: shape in XY, thickness along +Z from 0 to t, with a fine bevel */
-function slab(shape: THREE.Shape | THREE.Shape[], t: number, bevel: number, segments = 3) {
+export function slab(shape: THREE.Shape | THREE.Shape[], t: number, bevel: number, segments = 3, curve = 10) {
   const g = new THREE.ExtrudeGeometry(shape, {
     depth: Math.max(t - bevel * 2, 0.01),
     bevelEnabled: true,
@@ -43,7 +44,7 @@ function slab(shape: THREE.Shape | THREE.Shape[], t: number, bevel: number, segm
     bevelSize: bevel,
     bevelOffset: -bevel,
     bevelSegments: segments,
-    curveSegments: 10,
+    curveSegments: curve,
   });
   g.translate(0, 0, bevel);
   return g;
@@ -116,7 +117,7 @@ function loopsToShapes(loops: THREE.Vector2[][]): THREE.Shape[] {
 }
 
 /** a rounded rectangle centred on the origin, for slabs and panels */
-function roundedRect(w: number, h: number, r: number): THREE.Shape {
+export function roundedRect(w: number, h: number, r: number): THREE.Shape {
   const s = new THREE.Shape();
   const x = -w / 2, y = -h / 2;
   s.moveTo(x + r, y);
@@ -212,6 +213,7 @@ export function buildBox(m: Materials) {
     const line = mesh(slab(lineShape, 0.5, 0.1, 1), [m.shu, m.shu]);
     line.position.z = t - 0.2;
     g.add(line);
+    g.add(engraveFrame(w, h, inset, t));
     g.position.copy(pos);
     g.rotation.copy(rot);
     root.add(g);
@@ -238,6 +240,12 @@ export function buildBox(m: Materials) {
   const crest = mesh(crestG, [m.brassSatin, m.brassPolished]);
   crest.position.z = 8 + 0.8;
   lid.add(crest);
+  // a brass ring round it, cut with the twelve hours
+  const plate = new THREE.Shape().absarc(0, 0, 19.2, 0, Math.PI * 2, false);
+  plate.holes.push(new THREE.Path().absarc(0, 0, 14.6, 0, Math.PI * 2, true));
+  const band = mesh(slab(plate, 0.7, 0.15, 1, 48), [m.brassBrushed, m.brassPolished]);
+  band.position.z = 8.7;
+  lid.add(band, engraveRing(14.6, 19.2, 9.4));
 
   return { root, parts, meshes, crest, hanko: hankoGroup };
 }

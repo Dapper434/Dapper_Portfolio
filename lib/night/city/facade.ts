@@ -55,7 +55,14 @@ export function facadeMaterial(air: CityAir, round: boolean) {
           win *= step(vF.y, vSize.y - 0.2);
           float k = h2(id + seed * 97.0 + floor(N.x * 3.0) * 7.0);
           float on = shop ? step(0.38, k) : step(1.0 - share, k);
-          // "GG", one lit window at a time, on the tower the visitor looks at
+          // good game: every tower lights one G, so each corner says it twice
+          if (uGG > 0.0 && !shop) {
+            float col = id.x + 2.0, row = floor(vSize.y / ${STOREY} - 0.5) - 1.0 - id.y;
+            float g = 0.0;
+            if (col >= 0.0 && col < 4.0 && row >= 0.0 && row < 5.0) g = row < 0.5 || row > 3.5 ? 1.0 : col < 0.5 ? 1.0 : col > 2.5 ? step(1.5, row) : col > 1.5 ? step(1.5, row) * step(row, 2.5) : 0.0;
+            on = mix(on, g, uGG);
+            if (g > 0.5) k = 0.143 * 3.2;
+          }
           // walls: slab lines, streaks under the sills, darker where rain runs
           float streak = n2(vec2(vF.x * 7.0, vF.y * 0.55) + seed * 40.0) * 0.55 + n2(vF * 3.1 + seed * 9.0) * 0.45;
           float slab = (1.0 - smoothstep(0.05, 0.05 + aa.y * 1.5, f.y)) * (1.0 - far);

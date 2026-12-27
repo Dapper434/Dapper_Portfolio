@@ -109,3 +109,13 @@ export const contact = {
   github: "https://github.com/Dapper434",
   linkedin: "https://www.linkedin.com/in/kevin-ongaro",
 };
+
+/** The note in the hidden drawer. Set `draft` to false once it is yours. */
+export const note = {
+  draft: true,
+  title: "You looked at everything",
+  text: [
+    "Most people skim. You went through all five projects, so this one is for you: thank you.",
+    "If something here made you think of a problem worth solving, tell me about it.",
+  ],
+};

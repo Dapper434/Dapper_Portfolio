@@ -12,6 +12,8 @@ export type SceneProps = {
   onFrame: (f: NightFrame) => void;
   /** "dial": the box can be shown. "whole": forest and city are in too. */
   onStage: (s: "dial" | "whole") => void;
+  /** the graphics driver took the canvas away */
+  onLost: () => void;
   onFail: (why: unknown) => void;
 };
 
@@ -21,11 +23,20 @@ export default function Scene(p: SceneProps) {
   const props = useRef(p);
 
   useEffect(() => {
-    const { story, reduced, opening, onEngine, onFrame, onStage, onFail } = props.current;
+    const { story, reduced, opening, onEngine, onFrame, onStage, onLost, onFail } = props.current;
     let e: NightEngine | null = null;
     let dead = false;
+    const el = canvas.current!;
+    const lost = (ev: Event) => {
+      ev.preventDefault();
+      if (dead) return;
+      dead = true;
+      e?.dispose();
+      onLost();
+    };
+    el.addEventListener("webglcontextlost", lost);
     try {
-      e = new NightEngine(canvas.current!, reduced, story);
+      e = new NightEngine(el, reduced, story);
       e.onFrame = onFrame;
       onEngine(e);
       e.start(projects.map((x) => x.shot), opening, () => { if (!dead) onStage("dial"); })
@@ -34,7 +45,11 @@ export default function Scene(p: SceneProps) {
     } catch (err) {
       onFail(err);
     }
-    return () => { dead = true; e?.dispose(); };
+    return () => {
+      el.removeEventListener("webglcontextlost", lost);
+      if (!dead) e?.dispose();
+      dead = true;
+    };
   }, []);
 
   return <canvas ref={canvas} className="n-canvas" aria-hidden="true" />;

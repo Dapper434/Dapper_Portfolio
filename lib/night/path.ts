@@ -12,7 +12,7 @@ export type Shot = {
   ox: number; oy: number; // slide the frame, as a fraction of the screen
   fog: number; // ln(density)
   hour: number; // 0 is 2am, 1 is 6am
-  neon: number; // the light round the rim
+  neon: number; // the box's light, before the morning puts it out
   ring: number; // the projects
   lid: number; // 0 shut, 1 open
   veil: number; // how much the page darkens behind the text
@@ -40,10 +40,10 @@ export const cues: Cue[] = [
   { el: "work", at: 0.05, shot: { ...inside, px: -4, py: 31, pz: 8, lx: 0, ly: 30, lz: -12, hour: 0.2, neon: 0, ring: 1, ox: 0.2 }, phone: { ox: 0, oy: 0.2, pz: 12 } },
   { el: "work", at: 0.95, shot: { ...inside, px: 3, py: 33, pz: 8, lx: 0, ly: 32, lz: -12, hour: 0.5, neon: 0, ring: 1, ox: 0.2 }, phone: { ox: 0, oy: 0.2, pz: 12 } },
   // up over the roofs as the sky pales
-  { el: "toolkit", at: 0.5, shot: { ...inside, px: -20, py: 45, pz: 21, lx: 10, ly: 14, lz: -10, hour: 0.66, neon: 0.5, ox: 0.1, fog: L(0.0125) }, phone: { ox: 0, oy: 0.18 } },
-  { el: "resume", at: 0.22, shot: { ...gate, ox: 0, px: 0, py: 150, pz: 150, ly: 52, lz: -30, fov: 42, fog: L(0.0005), hour: 0.84, neon: 0.2, veil: 0 } },
+  { el: "toolkit", at: 0.5, shot: { ...inside, px: -20, py: 45, pz: 21, lx: 10, ly: 14, lz: -10, hour: 0.66, neon: 1, ox: 0.1, fog: L(0.0135) }, phone: { ox: 0, oy: 0.18 } },
+  { el: "resume", at: 0.22, shot: { ...gate, ox: 0, px: 0, py: 150, pz: 150, ly: 52, lz: -30, fov: 42, fog: L(0.0005), hour: 0.84, neon: 1, veil: 0 } },
   // out in the open: the lid comes down and the sun comes up behind the city
-  { el: "contact", at: 0.5, shot: { ...gate, px: -10, py: 132, pz: 372, lx: -10, ly: 112, lz: -300, fov: 36, ox: 0.17, oy: -0.02, fog: L(0.0003), hour: 1, neon: 0, lid: 0, veil: 1 }, phone: { ox: 0, oy: 0.2, px: 0, lx: 0, fov: 36 } },
+  { el: "contact", at: 0.5, shot: { ...gate, px: -10, py: 132, pz: 372, lx: -10, ly: 112, lz: -300, fov: 36, ox: 0.17, oy: 0.07, fog: L(0.0004), hour: 1, neon: 1, lid: 0, veil: 1 }, phone: { ox: 0, oy: 0.3, px: 0, lx: 0, fov: 36 } },
 ];
 
 const keys = Object.keys(gate) as (keyof Shot)[];

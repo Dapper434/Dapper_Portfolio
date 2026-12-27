@@ -18,13 +18,13 @@ const AMBER = new THREE.Color("#ffb060");
 export const MIRROR = 2;
 
 /** Nairobi at night after rain, 100 mm by 56 mm, in the hollow of the box. */
-export function buildCity(time: THREE.IUniform<number>, tex: Tex, wet: Wet, plants: number) {
+export function buildCity(time: THREE.IUniform<number>, gg: THREE.IUniform<number>, tex: Tex, wet: Wet, plants: number) {
   const root = new THREE.Group();
   const seen = new THREE.Group(); // reflected
   const rest = new THREE.Group();
   root.add(seen, rest);
   const r = rng(23);
-  const air: CityAir = { lit: { value: 1 }, wet: { value: 1 }, t: time, gg: { value: 0 }, far: { value: 0 }, mist: { value: new THREE.Color() }, sky: { value: new THREE.Color() } };
+  const air: CityAir = { lit: { value: 1 }, wet: { value: 1 }, t: time, gg, far: { value: 0 }, mist: { value: new THREE.Color() }, sky: { value: new THREE.Color() } };
   const blocks = plan();
   // the KICC's own podium
   const pod: Block = { x: KICC.x, z: KICC.z, w: 5.9, d: 5.3, y: 0, h: 1.96, look: 1, seed: 0.37, lit: 0.72, paint: "#a08672", roof: true };
@@ -145,14 +145,14 @@ export function buildCity(time: THREE.IUniform<number>, tex: Tex, wet: Wet, plan
   // ---- the walls of the box: mist, and the lights of a city that goes on ----
   const liner = new THREE.ShaderMaterial({
     side: THREE.BackSide,
-    uniforms: { mist: air.mist, lit: air.lit, far: air.far, lift: { value: 0 }, neon: { value: 1 }, day: { value: 0 }, pink: { value: new THREE.Color("#FF5277") } },
+    uniforms: { mist: air.mist, lit: air.lit, far: air.far, lift: { value: 0 }, day: { value: 0 } },
     vertexShader: "varying vec3 p, n; void main(){ p = position; n = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
     fragmentShader: /* glsl */ `
-      uniform vec3 mist, pink; uniform float neon, day, lit, far, lift; varying vec3 p, n;
+      uniform vec3 mist; uniform float day, lit, far, lift; varying vec3 p, n;
       float h1(float x){ return fract(sin(x * 91.7) * 4371.3); }
       void main(){
         float up = p.y + 23.8, y = up / 47.6;
-        vec3 lac = mix(vec3(0.035, 0.016, 0.018), vec3(0.42, 0.13, 0.12), day);
+        vec3 lac = mix(vec3(0.012, 0.018, 0.015), mist * 0.9, day);
         vec3 c = mix(mist, lac, smoothstep(0.42, 1.0, y) * 0.85);
         c += vec3(0.085, 0.045, 0.02) * exp(-up / 6.0) * lit;
         c += vec3(0.5, 0.235, 0.075) * exp(-max(up - lift, 0.0) / 6.5) * far * lit;
@@ -163,7 +163,6 @@ export function buildCity(time: THREE.IUniform<number>, tex: Tex, wet: Wet, plan
           float dot_ = step(0.8, h1(floor(q.x) + floor(q.y) * 57.0 + k * 13.0)) * smoothstep(0.25, 0.35, f.x) * smoothstep(0.75, 0.65, f.x) * smoothstep(0.3, 0.4, f.y) * smoothstep(0.8, 0.7, f.y) * (1.0 - smoothstep(0.4, 1.2, max(a.x, a.y)));
           c = mix(c, c * 0.62 + vec3(1.0, 0.62, 0.3) * dot_ * 0.42 * lit, in_ * (0.55 + k * 0.3));
         }
-        c += pink * neon * 0.1 * pow(y, 9.0);
         gl_FragColor = vec4(c, 1.0);
       }`,
   });
@@ -177,7 +176,7 @@ export function buildCity(time: THREE.IUniform<number>, tex: Tex, wet: Wet, plan
 
   return {
     root, walls, air, leaves, roofs: roofMap(blocks),
-    update(light: number, neon: number, day: number, mist: THREE.Color, rain: number, far: number) {
+    update(light: number, day: number, mist: THREE.Color, rain: number, far: number) {
       air.far.value = far;
       liner.uniforms.lift.value = root.position.y;
       air.lit.value = light;
@@ -185,7 +184,6 @@ export function buildCity(time: THREE.IUniform<number>, tex: Tex, wet: Wet, plan
       air.mist.value.copy(mist);
       air.sky.value.copy(mist).multiplyScalar(0.55 + day * 0.5);
       bulb.color.copy(AMBER).multiplyScalar(0.1 + 6 * light);
-      liner.uniforms.neon.value = neon;
       liner.uniforms.day.value = day;
     },
   };

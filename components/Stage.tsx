@@ -2,14 +2,20 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { projects } from "@/lib/content";
+import { flags } from "@/lib/flags";
+import { game } from "@/lib/game";
 import type { NightEngine, NightFrame } from "@/lib/night/NightEngine";
 import { Story } from "@/lib/night/story";
 import Crest from "./Crest";
+import Dial from "./Dial";
+import Toasts from "./Toasts";
 
 const Scene = dynamic(() => import("./Scene"), { ssr: false });
+const Stats = dynamic(() => import("./Stats"), { ssr: false });
 
 const RING = 2 * Math.PI * 27;
 const SEEN = "night-opened";
+const LOOK = 1200; // ms in front of a project before it counts
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const isOpen = () => document.documentElement.dataset.open === "1";
 
@@ -22,8 +28,13 @@ export default function Stage() {
   const hurry = useRef(false);
   const live = useRef(false);
   const frame = useRef<(f: NightFrame) => void>(() => {});
-  const [start, setStart] = useState<{ story: Story; reduced: boolean; opening: boolean } | null>(null);
+  const alone = useRef<() => void>(() => {});
+  const plain = useRef<() => void>(() => {});
+  const failed = useRef(false);
+  const [start, setStart] = useState<{ story: Story; reduced: boolean; opening: boolean; stats: boolean } | null>(null);
   const [open, setOpen] = useState(false);
+  const [lock, setLock] = useState(false);
+  const [life, setLife] = useState(0); // goes up when the graphics have to start again
 
   const finishOpening = useCallback(() => {
     document.documentElement.dataset.open = "1";
@@ -34,19 +45,33 @@ export default function Stage() {
   useEffect(() => {
     const root = document.documentElement;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduced) root.classList.add("n-flat"); // projects as a plain list
     // someone who has seen it, or who arrives part way down, goes straight in
     if (!isOpen() && (reduced || window.scrollY > 40)) root.dataset.open = "1";
+    game.resume();
     const story = new Story(projects.length);
-    story.measure();
 
+    const work = document.getElementById("work")!;
     const cards = Array.from(document.querySelectorAll<HTMLElement>(".n-proj"));
     const picks = Array.from(document.querySelectorAll<HTMLButtonElement>(".n-pick"));
     const secs = Array.from(document.querySelectorAll<HTMLElement>(".n-sec:has(> .n-copy)")).map((el) => ({ el, copy: el.firstElementChild as HTMLElement }));
     const clock = document.getElementById("n-clock");
     let front = -1;
+    let since = 0;
     let shown = "";
     let day = false;
+
+    // Projects as a plain list: when motion is unwelcome, when there is no
+    // WebGL, and on screens too short to hold a whole project at once.
+    plain.current = () => {
+      const flat = reduced || failed.current || window.innerHeight < 440;
+      if (flat === root.classList.contains("n-flat")) return;
+      root.classList.toggle("n-flat", flat);
+      [...cards, ...secs.map((s) => s.copy)].forEach((el) => el.removeAttribute("style"));
+      front = -1;
+      story.measure();
+    };
+    plain.current();
+    story.measure();
 
     frame.current = (f) => {
       // 2:00 to 6:00, in the five-minute steps a bedside clock would show
@@ -72,50 +97,93 @@ export default function Stage() {
       const i = Math.round(f.at);
       const near = 1 - Math.abs(f.at - i) * 2;
       cards.forEach((c, k) => {
+        // faded, not hidden: the keyboard and screen readers still reach all five
         const o = k === i ? clamp01(near * 1.7 - 0.25) : 0;
         c.style.opacity = o.toFixed(3);
         c.style.transform = `translateY(${((i - f.at) * 90).toFixed(1)}px)`;
-        c.style.visibility = o > 0.02 ? "visible" : "hidden";
+        c.style.pointerEvents = o > 0.5 ? "auto" : "none";
+        c.style.zIndex = o > 0.02 ? "1" : "0";
       });
+      const now = performance.now();
       if (i !== front) {
         front = i;
+        since = now;
         picks.forEach((p, k) => p.setAttribute("aria-current", String(k === i)));
+        // on a phone the row is wider than the screen: keep the current one in sight
+        const row = picks[i].parentElement!;
+        if (row.scrollWidth > row.clientWidth) row.scrollTo({ left: picks[i].offsetLeft - (row.clientWidth - picks[i].offsetWidth) / 2, behavior: reduced ? "auto" : "smooth" });
       }
+      const r = work.getBoundingClientRect();
+      if (near < 0.6 || r.top > vh * 0.15 || r.bottom < vh * 0.6) since = now;
+      else if (now - since > LOOK) game.visit(i);
     };
 
     // until the 3D is running, the scroll alone tells the story
     let raf = 0;
-    const alone = () => {
+    alone.current = () => {
       if (live.current) return;
       const s = story.read(window.scrollY);
       if (window.scrollY > 40 && !isOpen()) finishOpening();
       frame.current({ hour: s.hour, veil: s.veil, ring: s.ring, at: story.project(window.scrollY), intro: isOpen() ? 1 : 0, load: 0 });
-      raf = requestAnimationFrame(alone);
+      raf = requestAnimationFrame(alone.current);
     };
-    alone();
+    alone.current();
 
+    // in the plain list a project counts when it crosses the middle of the screen
+    const looks = new Map<Element, ReturnType<typeof setTimeout>>();
+    const seen = new IntersectionObserver((all) => all.forEach((e) => {
+      clearTimeout(looks.get(e.target));
+      if (e.isIntersecting && root.classList.contains("n-flat")) looks.set(e.target, setTimeout(() => game.visit(cards.indexOf(e.target as HTMLElement)), LOOK));
+    }), { rootMargin: "-45% 0px -45% 0px" });
+    cards.forEach((c) => seen.observe(c));
+
+    const glide = (top: number) => window.scrollTo({ top, behavior: reduced ? "auto" : "smooth" });
     const jump = (ev: Event) => {
       const i = picks.indexOf(ev.currentTarget as HTMLButtonElement);
-      if (i >= 0) window.scrollTo({ top: story.scrollFor(i), behavior: reduced ? "auto" : "smooth" });
+      if (i >= 0) glide(story.scrollFor(i));
     };
     picks.forEach((p) => p.addEventListener("click", jump));
-    const ro = new ResizeObserver(story.measure);
+    // tabbing onto something faded out brings its scene to the visitor
+    const focus = (ev: FocusEvent) => {
+      const el = ev.target as HTMLElement;
+      if (root.classList.contains("n-flat") || !el.matches(":focus-visible")) return;
+      const k = cards.findIndex((c) => c.contains(el));
+      if (k >= 0) return void (Math.abs(story.project(window.scrollY) - k) > 0.05 && glide(story.scrollFor(k)));
+      const s = secs.find((x) => x.copy.contains(el));
+      if (s && Number(s.copy.style.opacity) < 0.95) glide(s.el.offsetTop + (s.el.offsetHeight - window.innerHeight) / 2);
+    };
+    document.addEventListener("focusin", focus);
+
+    const size = () => { plain.current(); story.measure(); };
+    const ro = new ResizeObserver(size);
     ro.observe(document.body);
+    window.addEventListener("resize", size);
     document.fonts?.ready.then(story.measure);
+    const news = game.subscribe(() => { if (engine.current) engine.current.drawer = game.all(); });
     // the words are on screen: now the 3D can come
-    const boot = requestAnimationFrame(() => setStart({ story, reduced, opening: !isOpen() }));
+    const boot = requestAnimationFrame(() => setStart({ story, reduced, opening: !isOpen(), stats: flags().stats }));
 
     return () => {
       cancelAnimationFrame(raf);
       cancelAnimationFrame(boot);
       ro.disconnect();
+      seen.disconnect();
+      looks.forEach((t) => clearTimeout(t));
+      news();
+      window.removeEventListener("resize", size);
+      document.removeEventListener("focusin", focus);
       picks.forEach((p) => p.removeEventListener("click", jump));
       root.classList.remove("n-flat", "n-still");
       delete root.dataset.light;
     };
   }, [finishOpening]);
 
+  const solve = (on: boolean) => {
+    setLock(on);
+    if (engine.current) engine.current.paused = on;
+  };
   const hold = (on: boolean) => {
+    if (on) solve(false);
     hurry.current = on;
     if (engine.current) engine.current.hurry = on;
   };
@@ -123,47 +191,85 @@ export default function Stage() {
     engine.current?.skip();
     finishOpening();
   };
+  const turn = useCallback((a: number) => { if (engine.current) engine.current.dialAt = a; }, []);
+  const solved = useCallback(() => {
+    game.say("Combination cracked", "Most people just hold the button");
+    setLock(false);
+    if (engine.current) Object.assign(engine.current, { paused: false, hurry: true });
+    else finishOpening();
+  }, [finishOpening]);
+  const secret = useCallback(() => {
+    game.say("Good game", engine.current ? "The city windows have something to say" : "You still know the code");
+    engine.current?.cheer();
+  }, []);
+
+  const giveUp = (why: unknown) => {
+    console.warn("[night] WebGL unavailable, showing the page without the scene", why);
+    failed.current = true;
+    document.documentElement.classList.add("n-still");
+    plain.current();
+    finishOpening();
+  };
+  // the graphics driver dropped us: poster up, the page carries on, then try again
+  const lost = () => {
+    engine.current = null;
+    live.current = false;
+    delete document.documentElement.dataset.live;
+    finishOpening();
+    alone.current();
+    if (life >= 2) giveUp("the graphics context keeps being lost");
+    else setTimeout(() => setLife((n) => n + 1), 1200);
+  };
 
   return (
     <>
       <div className="n-poster" aria-hidden="true" />
       {start && (
         <Scene
-          {...start}
-          onEngine={(e) => { engine.current = e; e.hurry = hurry.current; if (isOpen()) e.skip(); }}
+          key={life}
+          story={start.story}
+          reduced={start.reduced}
+          opening={start.opening && life === 0}
+          onEngine={(e) => {
+            engine.current = e;
+            Object.assign(e, { hurry: hurry.current, paused: lock, drawer: game.all() });
+            if (isOpen()) e.skip();
+          }}
           onFrame={(f) => { live.current = true; frame.current(f); }}
           onStage={(s) => { document.documentElement.dataset.live = s; }}
-          onFail={(why) => {
-            console.warn("[night] WebGL unavailable, showing the page without the scene", why);
-            document.documentElement.classList.add("n-flat", "n-still");
-            document.querySelectorAll<HTMLElement>(".n-proj, .n-copy").forEach((el) => el.removeAttribute("style"));
-            finishOpening();
-          }}
+          onLost={lost}
+          onFail={giveUp}
         />
       )}
+      {start?.stats && <Stats read={() => engine.current?.info()} />}
       <div ref={veil} className="n-veil" aria-hidden="true" />
 
       {!open && (
         <div className="n-opening">
-          <button
-            type="button"
-            className="n-hold"
-            onPointerDown={(ev) => { ev.currentTarget.setPointerCapture(ev.pointerId); hold(true); }}
-            onPointerUp={() => hold(false)}
-            onPointerCancel={() => hold(false)}
-            onKeyDown={(ev) => { if (ev.key === " " || ev.key === "Enter") { ev.preventDefault(); hold(true); } }}
-            onKeyUp={() => hold(false)}
-            onContextMenu={(ev) => ev.preventDefault()}
-          >
-            <Crest>
-              <circle className="n-track" cx="32" cy="32" r="27" />
-              <circle ref={arc} className="n-arc" cx="32" cy="32" r="27" strokeDasharray={RING} strokeDashoffset={RING} />
-            </Crest>
-            hold to open faster
-          </button>
-          <button type="button" className="n-skip" onClick={skip}>skip</button>
+          {lock && <Dial onTurn={turn} onSolved={solved} />}
+          <div className="n-choices">
+            <button
+              type="button"
+              className="n-hold"
+              onPointerDown={(ev) => { ev.currentTarget.setPointerCapture(ev.pointerId); hold(true); }}
+              onPointerUp={() => hold(false)}
+              onPointerCancel={() => hold(false)}
+              onKeyDown={(ev) => { if (ev.key === " " || ev.key === "Enter") { ev.preventDefault(); hold(true); } }}
+              onKeyUp={() => hold(false)}
+              onContextMenu={(ev) => ev.preventDefault()}
+            >
+              <Crest>
+                <circle className="n-track" cx="32" cy="32" r="27" />
+                <circle ref={arc} className="n-arc" cx="32" cy="32" r="27" strokeDasharray={RING} strokeDashoffset={RING} />
+              </Crest>
+              hold to open faster
+            </button>
+            {!lock && <button type="button" className="n-skip" onClick={() => solve(true)}>crack the lock</button>}
+            <button type="button" className="n-skip" onClick={skip}>skip</button>
+          </div>
         </div>
       )}
+      <Toasts onSecret={secret} />
     </>
   );
 }
