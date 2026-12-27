@@ -6,6 +6,12 @@ export type Project = {
   n: string;
   name: string;
   href: string;
+  /** public repository */
+  code: string;
+  /** 960×480 capture of the live site, in /public/projects */
+  shot: string;
+  shotAlt: string;
+  award?: string;
   blurb: string;
   tags: string[];
   /** accent used for the card shadow and the panel's callout */
@@ -19,6 +25,10 @@ export const projects: Project[] = [
     n: "01",
     name: "The Exodus",
     href: "https://the-exodus-delta.vercel.app/",
+    code: "https://github.com/Dapper434/The-Exodus",
+    shot: "/projects/exodus.webp",
+    shotAlt: "The Exodus sign-in page, listing its steps: transcript upload, brief generation, proposal draft and approval",
+    award: "1st place, Jitume Hackathon",
     blurb:
       "Two AI agents that write client proposals from a meeting transcript, so I don't have to pretend I enjoy writing them.",
     tags: ["FLASK", "REACT", "AI AGENTS"],
@@ -29,6 +39,10 @@ export const projects: Project[] = [
     n: "02",
     name: "Clinvia",
     href: "https://clinvia-indol.vercel.app/",
+    code: "https://github.com/Dapper434/Clinvia",
+    shot: "/projects/clinvia.webp",
+    shotAlt: "Clinvia welcome page with a TB dose calendar showing taken and missed doses",
+    award: "3rd place, Moringa Hackathon",
     blurb:
       "A hospital platform built around TB care: patient records, daily treatment-adherence tracking and a live case map. Built in a hackathon weekend. It didn't break. We placed 3rd.",
     tags: ["REACT", "FLASK", "POSTGRESQL"],
@@ -39,6 +53,9 @@ export const projects: Project[] = [
     n: "03",
     name: "SokoCredit",
     href: "https://soko-credit-client.vercel.app/",
+    code: "https://github.com/Dapper434/SokoCredit_Client",
+    shot: "/projects/sokocredit.webp",
+    shotAlt: "SokoCredit start page with customer and lender portals",
     blurb:
       "Loans for market traders, sized by a savings gate and a credit tier. I built the analytics module and the scoring logic.",
     tags: ["REACT", "FLASK", "JWT", "SUPABASE"],
@@ -49,6 +66,9 @@ export const projects: Project[] = [
     n: "04",
     name: "Sokolink",
     href: "https://sokolink-frontend.vercel.app/",
+    code: "https://github.com/Dapper434/Sokolink-Client",
+    shot: "/projects/sokolink.webp",
+    shotAlt: "Sokolink start page asking whether you are buying or selling",
     blurb:
       "A marketplace for buyers and sellers, integrated with M-Pesa. Built solo because delegating is scary.",
     tags: ["REACT", "FLASK", "M-PESA"],
@@ -59,6 +79,9 @@ export const projects: Project[] = [
     n: "05",
     name: "CAELUM",
     href: "https://caelum-console.vercel.app/",
+    code: "https://github.com/Dapper434/CAELUM",
+    shot: "/projects/caelum.webp",
+    shotAlt: "CAELUM admin console sign-in beside a map of the hospital network in Kenya",
     blurb:
       "One hospital runs out of blood while another watches the same units expire. CAELUM forecasts demand for each blood group and routes near-expiry blood to where it's needed, courier and cold chain included.",
     tags: ["REACT", "FLASK", "SUPABASE", "FORECASTING"],

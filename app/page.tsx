@@ -149,9 +149,9 @@ export default function Home() {
                 my craft; sharp and stylish, aiming to solve problems in front of me.
               </p>
               <p>
-                My expertise is in full-stack development, with firsthand experience shipping{" "}
-                <strong>two hackathon-winning platforms</strong>, showcasing skill in Git workflows and a growing
-                foundation in AI and Machine Learning. I bring the same care to a Row-Level security policy as I do to
+                My expertise is in full-stack development, with firsthand experience shipping two hackathon platforms:{" "}
+                <strong>The Exodus, 1st place</strong> at the Jitume Hackathon, and <strong>Clinvia, 3rd place</strong> at
+                the Moringa Hackathon. Both show skill in Git workflows and a growing foundation in AI and Machine Learning. I bring the same care to a Row-Level security policy as I do to
                 the API design around it.
               </p>
             </div>
@@ -171,20 +171,17 @@ export default function Home() {
             <div id="work-steps">
               {projects.map((p) => (
                 <div className="step" key={p.n}>
-                  <a
-                    className={`proj accent-${p.accent}`}
-                    href={p.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    data-reveal
-                  >
+                  <article className={`proj accent-${p.accent}`} data-reveal>
                     <div className={`proj-top ${dither[p.accent]}`}>
                       <span className="bit">
                         {p.n} · {panelName[p.panel]}
                       </span>
                       <Icon n={p.n} />
                     </div>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img className="proj-shot" src={p.shot} alt={p.shotAlt} width={960} height={480} loading="lazy" decoding="async" />
                     <div className="proj-body">
+                      {p.award && <p className="award">{p.award}</p>}
                       <h3>{p.name}</h3>
                       <p>{p.blurb}</p>
                       <div className="tag-row">
@@ -195,11 +192,16 @@ export default function Home() {
                         ))}
                       </div>
                       <div className="proj-foot">
-                        <span className="bit">LIVE</span>
-                        <span className="open">open &#9656;</span>
+                        <a className="code" href={p.code} target="_blank" rel="noopener noreferrer" aria-label={`${p.name}, code on GitHub`}>
+                          view code
+                        </a>
+                        {/* stretched over the card, so the whole card still opens the site */}
+                        <a className="open" href={p.href} target="_blank" rel="noopener noreferrer" aria-label={`Open ${p.name}, live site`}>
+                          open &#9656;
+                        </a>
                       </div>
                     </div>
-                  </a>
+                  </article>
                 </div>
               ))}
             </div>

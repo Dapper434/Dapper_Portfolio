@@ -103,7 +103,9 @@ export class Engine {
     const msaa = Math.min(4, this.renderer.capabilities.maxSamples || 0);
     this.post = new Post(this.renderer, msaa);
     this.post.exposure = 1.05;
-    this.shot = this.currentShot(0);
+    // a copy: the live shot is eased in place every frame, and must not write
+    // over the hero cue it starts from
+    this.shot = { ...this.currentShot(0) };
   }
 
   async init() {

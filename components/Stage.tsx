@@ -6,6 +6,8 @@ import type { Engine, FrameInfo } from "@/lib/engine/Engine";
 const HOLD_SECONDS = 1.4;
 const STAY_OPEN_MS = 2500;
 const RING = 2 * Math.PI * 10;
+// text the floating button must never sit on top of
+const COPY = "[data-reveal], .foot, .statusbar";
 
 const clamp01 = (v: number) => Math.min(Math.max(v, 0), 1);
 const easeInOut = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
@@ -23,6 +25,7 @@ export default function Stage() {
   const ringRef = useRef<SVGCircleElement>(null);
   const lanternRef = useRef<HTMLDivElement>(null);
   const ctlRef = useRef<HTMLDivElement>(null);
+  const copyRef = useRef<HTMLElement[] | null>(null);
   const holdState = useRef({ down: false, p: 0, openUntil: 0, done: false });
 
   const [ready, setReady] = useState(false);
@@ -132,7 +135,17 @@ export default function Stage() {
     // the box stays out of sight until the visitor nears the projects
     const cv = canvasRef.current;
     if (cv) cv.style.opacity = clamp01(f.show * 1.6).toFixed(3);
-    ctlRef.current?.classList.toggle("away", f.show < 0.6);
+    // the button shows with the box, and steps aside while text passes under it
+    const ctl = ctlRef.current;
+    if (ctl) {
+      const c = ctl.getBoundingClientRect();
+      const copy = (copyRef.current ??= Array.from(document.querySelectorAll<HTMLElement>(COPY)));
+      const covering = !holdState.current.down && copy.some((el) => {
+        const r = el.getBoundingClientRect();
+        return r.left < c.right + 12 && r.right > c.left - 12 && r.top < c.bottom + 12 && r.bottom > c.top - 12;
+      });
+      ctl.classList.toggle("away", f.show < 0.6 || covering);
+    }
     const W = window.innerWidth;
     const H = window.innerHeight;
     const narrow = W < 920;
@@ -181,7 +194,7 @@ export default function Stage() {
           x = Math.min(Math.max(x, left ? minLeft : 12), W - w - 12);
           lx = left ? x + w : x;
         }
-        y = Math.min(Math.max(y, 12), H - lh - 12);
+        y = Math.min(Math.max(y, 12), H - lh - (narrow ? 12 : 88)); // clear of the button
         label.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
         label.style.opacity = o.toFixed(3);
         label.style.pointerEvents = o > 0.6 ? "auto" : "none";
@@ -283,7 +296,7 @@ export default function Stage() {
               strokeDashoffset={RING}
             />
           </svg>
-          {opened ? "OPEN" : <>HOLD<span className="long"> TO OPEN</span></>}
+          <span>{opened ? "open" : "hold to open"}</span>
         </button>
       </div>
     </>
