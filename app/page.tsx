@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Drawer from "@/components/Drawer";
 import Stage from "@/components/Stage";
 import { contact, projects, toolkit } from "@/lib/content";
@@ -67,8 +68,7 @@ export default function Night() {
             <div className="n-stack">
               {projects.map((p) => (
                 <article className="n-proj" key={p.n}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={p.shot} alt={p.shotAlt} width={960} height={480} loading="lazy" decoding="async" />
+                  <Image src={p.shot} alt={p.shotAlt} width={2560} height={1280} quality={90} sizes="(max-width: 860px) 100vw, 50vw" />
                   <div className="n-hud">
                     <span>LEVEL {p.n}/{String(projects.length).padStart(2, "0")}</span>
                     <span className="n-pips" aria-hidden="true">{projects.map((q) => <i key={q.n} />)}</span>

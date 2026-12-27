@@ -11,6 +11,7 @@ import { gate, shotKeys, type Shot } from "./path";
 import { Mirror } from "./mirror";
 import { Governor, guess, TIERS } from "./quality";
 import { buildRing } from "./ring";
+import { makeFront } from "./screen";
 import type { Story } from "./story";
 import { bakeStudio } from "./studio";
 import { forestSheets, paintAll } from "./tex";
@@ -90,6 +91,8 @@ export class NightEngine {
   private w = 1;
   private h = 1;
   private dpr = 1;
+  private front = makeFront();
+  private screens = false; // project screens in view: the canvas goes to full resolution
   private soft = 1; // the misty forest needs fewer pixels than the city's tiny windows
   private running = false;
   private dead = false;
@@ -234,9 +237,14 @@ export class NightEngine {
     const trees = await buildForest(this.air, sheets, tex);
     parts.push(add(trees.root, this.forest.root, 0.25).then(() => { this.renderer.shadowMap.needsUpdate = true; }));
     await breathe();
-    const ring = buildRing(shots, this.air, tex, flags().leaves);
+    const ring = buildRing(shots, this.air, tex, flags().leaves, {
+      small: Math.min(window.innerWidth, window.innerHeight) < 600,
+      aniso: this.renderer.capabilities.getMaxAnisotropy(),
+      upload: (t) => { if (!this.dead) this.renderer.initTexture(t); },
+    }, this.front);
     ring.root.position.y = 31;
-    parts.push(add(ring.root, b.root, 0.1).then(() => { this.ring = ring; }));
+    const pictures = Promise.all([ring.start(), this.renderer.compileAsync(ring.front, this.camera)]);
+    parts.push(add(ring.root, b.root, 0.1).then(async () => { await pictures; if (this.dead) ring.dispose(); else this.ring = ring; }));
     await Promise.all(parts);
     await dial;
     this.whole = true;
@@ -246,7 +254,7 @@ export class NightEngine {
   cheer() { this.ggAt = performance.now() / 1000; }
 
   /** for ?stats */
-  info() { return `${this.gov.tier}, resolution ${this.dpr.toFixed(2)}, ${this.renderer.domElement.width}x${this.renderer.domElement.height}`; }
+  info() { return `${this.gov.tier}, resolution ${this.dpr.toFixed(2)}, canvas ${this.renderer.domElement.width}x${this.renderer.domElement.height}`; }
 
   skip() { this.intro = INTRO; this.introOn = false; }
 
@@ -256,12 +264,15 @@ export class NightEngine {
     const el = this.renderer.domElement;
     this.w = el.clientWidth || window.innerWidth;
     this.h = el.clientHeight || window.innerHeight;
-    this.renderer.setPixelRatio(this.dpr * this.soft);
+    this.renderer.setPixelRatio(this.screens ? Math.max(this.dpr * this.soft, this.sharp()) : this.dpr * this.soft);
     this.renderer.setSize(this.w, this.h, false);
     this.mirror.setSize(this.w * this.dpr, this.h * this.dpr);
     this.post.setSize(Math.floor(this.w * this.dpr * this.soft), Math.floor(this.h * this.dpr * this.soft));
     this.camera.aspect = this.w / this.h;
   };
+  /** What the project screens are drawn at, whatever the scene can afford.
+   *  The scene behind them keeps its own, lower resolution. */
+  private sharp() { return Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(5.4e6 / (this.w * this.h))); }
   private onResize = () => {
     const el = this.renderer.domElement;
     if (el.clientWidth === this.w && el.clientHeight === this.h) return;
@@ -332,7 +343,9 @@ let turn = this.introOn ? -(Math.PI / 2) * (Math.floor(this.wait / 1.4) + ss(0.5
     if (Math.abs(this.trayK - this.trayAt) > 0.08) { this.trayAt = this.trayK; this.renderer.shadowMap.needsUpdate = true; }
     // from outside, the city stands higher in the box so its lights show over the rim
     if (this.city) this.city.root.position.y = 23 * ss(105, 185, this.camera.position.y) * open;
-    this.ring?.update(this.at, ss(0, 1, s.ring), t, !this.reduced);
+    this.ring?.update(this.at, ss(0, 1, s.ring), t, !this.reduced, dt);
+    const screens = !!this.ring?.front.visible;
+    if (screens !== this.screens) { this.screens = this.post.stretch = screens; this.resize(); }
 
     // the shadows only change when the lid does
     if (this.lens > 0 && Math.abs(lid - this.shadeAt) > 0.015) {
@@ -342,8 +355,9 @@ let turn = this.introOn ? -(Math.PI / 2) * (Math.floor(this.wait / 1.4) + ss(0.5
     // nothing is worth drawing behind the poster
     if (!this.whole && !this.introOn) return;
     // the wet streets only matter once the camera is down among them
-    if (this.whole) this.mirror.update(this.scene, this.camera, this.lens < 0.9 ? TIERS[this.gov.tier].mirror : 0);
+    if (this.whole) this.mirror.update(this.scene, this.camera, this.lens < 0.9 ? TIERS[this.gov.tier].mirror * (this.screens ? 3 : 1) : 0);
     this.post.render(this.scene, this.camera, t, this.lens, Math.max(120, this.camera.position.length()));
+    if (this.screens) this.post.over(this.ring!.front, this.camera, this.front);
     this.onFrame?.({ hour: s.hour, veil: s.veil, ring: s.ring, at: this.at, intro: this.intro / INTRO, load: this.load });
     if (this.whole) this.adapt(real);
   };
@@ -355,7 +369,7 @@ let turn = this.introOn ? -(Math.PI / 2) * (Math.floor(this.wait / 1.4) + ss(0.5
     const inside = ss(66, 48, this.camera.position.y) * (this.insideBox(4) ? 1 : 0);
     const out = 1 - inside;
     this.lens = out;
-    const soft = out > 0.02 ? 0.82 : 1;
+    const soft = out > 0.02 ? 0.82 : this.screens ? 0.74 : 1; // behind the projects the city is dark and mostly covered
     if (soft !== this.soft) {
       this.soft = soft;
       this.resize();
@@ -491,6 +505,7 @@ let turn = this.introOn ? -(Math.PI / 2) * (Math.floor(this.wait / 1.4) + ss(0.5
     cancelAnimationFrame(this.raf);
     window.removeEventListener("resize", this.onResize);
     window.removeEventListener("pointermove", this.onPointer);
+    this.ring?.dispose();
     this.post.dispose();
     this.scene.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
     this.renderer.dispose();

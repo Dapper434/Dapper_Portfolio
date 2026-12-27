@@ -8,7 +8,7 @@ export type Project = {
   href: string;
   /** public repository */
   code: string;
-  /** 960×480 capture of the live site, in /public/projects */
+  /** 2560×1280 capture of the live site; scripts/shoot-projects.mjs makes it and its smaller versions */
   shot: string;
   shotAlt: string;
   award?: string;

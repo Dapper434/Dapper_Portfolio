@@ -39,7 +39,7 @@ img, svg{display:block;}
 [data-open="1"] .n-opening{display:none;}
 .n-veil{
   position:fixed; inset:0; z-index:1; pointer-events:none; opacity:0;
-  background:linear-gradient(90deg, color-mix(in srgb, var(--n-veil) 86%, transparent) 0%, color-mix(in srgb, var(--n-veil) 80%, transparent) 34%, color-mix(in srgb, var(--n-veil) 38%, transparent) 52%, transparent 76%);
+  background:linear-gradient(90deg, color-mix(in srgb, var(--n-veil) 86%, transparent) 0%, color-mix(in srgb, var(--n-veil) 80%, transparent) 34%, color-mix(in srgb, var(--n-veil) 38%, transparent) calc(52% - var(--ring, 0) * 10%), transparent calc(76% - var(--ring, 0) * 28%));
 }
 /* at sunrise the words sit in pale mist, and the forest keeps the rest */
 @media (min-aspect-ratio:95/100){
@@ -220,7 +220,7 @@ html:not(.n-flat) .n-proj:not(:first-child){opacity:0; pointer-events:none;}
 
 /* ---------- upright screens: the scene on top, the words below ---------- */
 @media (max-aspect-ratio:95/100){
-  .n-veil{background:linear-gradient(0deg, color-mix(in srgb, var(--n-veil) 95%, transparent) 0%, color-mix(in srgb, var(--n-veil) 88%, transparent) 42%, transparent 66%);}
+  .n-veil{background:linear-gradient(0deg, color-mix(in srgb, var(--n-veil) 95%, transparent) 0%, color-mix(in srgb, var(--n-veil) 88%, transparent) 42%, transparent calc(66% - var(--ring, 0) * 6%));}
   .n-copy{max-width:38rem; justify-content:flex-end; padding-bottom:calc(5svh + var(--foot));}
   .n-stack{inset:auto auto 0 var(--edge-l); width:min(38rem, calc(100vw - var(--edge-l) - var(--edge-r)));}
   .n-proj{top:auto; bottom:calc(92px + var(--foot)); translate:none;}

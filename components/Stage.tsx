@@ -82,7 +82,10 @@ export default function Stage() {
         day = !day;
         root.dataset.light = day ? "day" : "night";
       }
-      if (veil.current) veil.current.style.opacity = f.veil.toFixed(3);
+      if (veil.current) {
+        veil.current.style.opacity = f.veil.toFixed(3);
+        veil.current.style.setProperty("--ring", f.ring.toFixed(2)); // keeps the shade off the project screens
+      }
       // one ring for both waits: the night loading, then the lid giving way
       if (arc.current) arc.current.style.strokeDashoffset = String(RING * (1 - f.load * 0.6 - clamp01(f.intro / 0.7) * 0.4));
       if (f.intro >= 0.7 && !isOpen()) finishOpening();

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { Front } from "./screen";
 
 // The camera: HDR render → shallow focus → soft glow on the brightest light →
 // filmic curve → a little grain. The original engine keeps its own version.
@@ -37,7 +38,12 @@ const finish = /* glsl */ `
     gl_FragColor = vec4(c, 1.0);
   }`;
 
+const copy = "uniform sampler2D tSrc; varying vec2 vUv; void main(){ gl_FragColor = vec4(texture2D(tSrc, vUv).rgb, 1.0); }";
+
 export class Film {
+  /** finish at the scene's own size, then stretch: a full-resolution canvas costs one plain copy */
+  stretch = false;
+  private print: THREE.WebGLRenderTarget;
   bloom = true;
   focus = true;
   private scene: THREE.WebGLRenderTarget;
@@ -45,18 +51,19 @@ export class Film {
   private quad: THREE.Mesh;
   private cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private stage = new THREE.Scene();
-  private m: Record<"down" | "bright" | "blur" | "finish", THREE.ShaderMaterial>;
+  private m: Record<"down" | "bright" | "blur" | "finish" | "copy", THREE.ShaderMaterial>;
 
   constructor(private r: THREE.WebGLRenderer, samples: number) {
     const depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType);
     this.scene = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples, depthTexture });
+    this.print = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
     this.t = [0, 1, 2, 3].map(() => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false }));
     const mk = (fragmentShader: string, names: string[]) => new THREE.ShaderMaterial({
       vertexShader: vert, fragmentShader, depthTest: false, depthWrite: false, blending: THREE.NoBlending,
       uniforms: Object.fromEntries(names.map((n) => [n, { value: null as unknown }])),
     });
     this.m = {
-      down: mk(down, ["tSrc", "px"]), bright: mk(bright, ["tSrc"]), blur: mk(blur, ["tSrc", "dir"]),
+      down: mk(down, ["tSrc", "px"]), bright: mk(bright, ["tSrc"]), blur: mk(blur, ["tSrc", "dir"]), copy: mk(copy, ["tSrc"]),
       finish: mk(finish, ["tScene", "tBloom", "tSoft", "tDepth", "time", "lens", "dof", "near", "far", "focus", "bloomK"]),
     };
     this.m.down.uniforms.px.value = new THREE.Vector2();
@@ -78,9 +85,9 @@ export class Film {
     await ready;
   }
   async prepareSelf() {
-    for (const m of [this.m.down, this.m.bright, this.m.blur, this.m.finish]) {
+    for (const m of [this.m.down, this.m.bright, this.m.blur, this.m.finish, this.m.copy]) {
       this.quad.material = m;
-      this.r.setRenderTarget(m === this.m.finish ? null : this.t[0]);
+      this.r.setRenderTarget(m === this.m.finish || m === this.m.copy ? null : this.t[0]);
       const ready = this.r.compileAsync(this.stage, this.cam);
       this.r.setRenderTarget(null);
       await ready;
@@ -89,6 +96,7 @@ export class Film {
 
   setSize(w: number, h: number) {
     this.scene.setSize(w, h);
+    this.print.setSize(w, h);
     const s = [3, 3, 5, 5];
     this.t.forEach((t, i) => t.setSize(Math.max(1, Math.floor(w / s[i])), Math.max(1, Math.floor(h / s[i]))));
   }
@@ -125,11 +133,24 @@ export class Film {
     const u = m.finish.uniforms;
     Object.assign(u.tScene, { value: this.scene.texture }); u.tBloom.value = t[2].texture; u.tSoft.value = t[0].texture; u.tDepth.value = this.scene.depthTexture;
     u.time.value = time % 100; u.lens.value = lens; u.dof.value = soft ? lens : 0; u.near.value = cam.near; u.far.value = cam.far; u.focus.value = focus; u.bloomK.value = this.bloom ? 1 : 0;
-    this.pass(m.finish, null);
+    this.pass(m.finish, this.stretch ? this.print : null);
+    if (this.stretch) { m.copy.uniforms.tSrc.value = this.print.texture; this.pass(m.copy, null); }
+  }
+
+  /** the project screens: over the finished picture, at the canvas's own resolution */
+  over(front: THREE.Scene, cam: THREE.PerspectiveCamera, share: Front) {
+    share.uDepth.value = this.scene.depthTexture;
+    share.uRange.value.set(cam.near, cam.far);
+    this.r.getDrawingBufferSize(share.uSize.value);
+    this.r.setRenderTarget(null);
+    this.r.autoClear = false;
+    this.r.render(front, cam);
+    this.r.autoClear = true;
   }
 
   dispose() {
     this.scene.dispose();
+    this.print.dispose();
     this.t.forEach((t) => t.dispose());
     Object.values(this.m).forEach((m) => m.dispose());
     this.quad.geometry.dispose();
