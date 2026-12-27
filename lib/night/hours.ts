@@ -14,10 +14,15 @@ const tones = (list: Record<string, string>[]) => list.map((s) => Object.fromEnt
 
 // above the city: rain, the first grey-teal light, then pale gold
 const SKY = tones([
-  { low: "#1f342b", high: "#0a120e" },
+  { low: "#1b2b27", high: "#090f0f" },
   { low: "#6d8a82", high: "#2b423d" },
   { low: "#d9d3ae", high: "#90aaa1" },
 ]);
+/** 2am inside the box comes from --city-base: paler low down, near black above */
+export function setNight(base: THREE.Color) {
+  SKY[0].low.copy(base).multiplyScalar(1.72);
+  SKY[0].high.copy(base).multiplyScalar(0.42);
+}
 // in the forest: moonlit mist, blue hour, then low light through pale mist
 const WOOD = tones([
   { low: "#5c8280", high: "#14282a", sun: "#a9cfd0", glow: "#7fa9a8" },

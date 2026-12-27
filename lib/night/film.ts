@@ -12,7 +12,7 @@ const bright = /* glsl */ `uniform sampler2D tSrc; varying vec2 vUv;
 const blur = /* glsl */ `uniform sampler2D tSrc; uniform vec2 dir; varying vec2 vUv;
   void main(){ vec3 s = texture2D(tSrc, vUv).rgb * 0.2270; s += (texture2D(tSrc, vUv + dir * 1.3846).rgb + texture2D(tSrc, vUv - dir * 1.3846).rgb) * 0.3162; s += (texture2D(tSrc, vUv + dir * 3.2308).rgb + texture2D(tSrc, vUv - dir * 3.2308).rgb) * 0.0703; gl_FragColor = vec4(s, 1.0); }`;
 const finish = /* glsl */ `
-  uniform sampler2D tScene, tBloom, tSoft, tDepth; uniform float time, lens, dof, near, far, focus, bloomK; varying vec2 vUv;
+  uniform sampler2D tScene, tBloom, tSoft, tDepth; uniform float time, lens, dof, near, far, focus, bloomK, cap, duck, shade; uniform vec2 at; varying vec2 vUv;
   vec3 fit(vec3 v){ return (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.4329510) + 0.238081); }
   vec3 aces(vec3 c){
     const mat3 a = mat3(vec3(0.59719,0.07600,0.02840), vec3(0.35458,0.90834,0.13383), vec3(0.04823,0.01566,0.83777));
@@ -27,14 +27,20 @@ const finish = /* glsl */ `
       float blurry = smoothstep(focus * 1.7, focus * 6.0, z) * 0.85 + smoothstep(focus * 0.5, focus * 0.2, z);
       c = mix(c, texture2D(tSoft, vUv).rgb, clamp(blurry, 0.0, 1.0) * dof);
     }
-    c += texture2D(tBloom, vUv).rgb * 0.55 * bloomK;
+    c += texture2D(tBloom, vUv).rgb * 0.55 * bloomK * (1.0 - duck);
+    // a project is in front: the city dips, most of all right behind it
+    vec2 o = (vUv - at) * vec2(1.0, 0.8);
+    c *= 1.0 - duck * 0.6 - shade * exp(-dot(o, o) * 9.0);
     c = aces(c);
+    // the city's ceiling: nothing in it may come near the pink of a project's edge
+    float top = max(dot(c, vec3(0.2126, 0.7152, 0.0722)), 1e-5), knee = cap * 0.5;
+    if (top > knee) c *= (knee + (cap - knee) * (1.0 - exp(-(top - knee) / (cap - knee)))) / top;
     // forest only: colour pulled back a touch, blacks lifted like a print
     float y = dot(c, vec3(0.2126, 0.7152, 0.0722));
     c = mix(c, mix(vec3(y), c, 0.9) * 0.985 + vec3(0.0035, 0.006, 0.0055), lens);
     c = srgb(c);
     vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * 0.34 * lens;
-    c += (hash(vUv * 1000.0) - 0.5) * 0.034;
+    c += (hash(vUv * 1000.0) - 0.5) * 0.034 * (1.0 - 0.9 * smoothstep(knee * 0.6, cap, top)); // none on the brightest lights, or it would lift them over the ceiling
     gl_FragColor = vec4(c, 1.0);
   }`;
 
@@ -64,7 +70,7 @@ export class Film {
     });
     this.m = {
       down: mk(down, ["tSrc", "px"]), bright: mk(bright, ["tSrc"]), blur: mk(blur, ["tSrc", "dir"]), copy: mk(copy, ["tSrc"]),
-      finish: mk(finish, ["tScene", "tBloom", "tSoft", "tDepth", "time", "lens", "dof", "near", "far", "focus", "bloomK"]),
+      finish: mk(finish, ["tScene", "tBloom", "tSoft", "tDepth", "time", "lens", "dof", "near", "far", "focus", "bloomK", "cap", "duck", "shade", "at"]),
     };
     this.m.down.uniforms.px.value = new THREE.Vector2();
     this.m.blur.uniforms.dir.value = new THREE.Vector2();
@@ -112,6 +118,22 @@ export class Film {
     u.tSrc.value = a.texture; u.dir.value.set(0, wide / a.height); this.pass(this.m.blur, b);
   }
 
+  /** the city's ceiling, and how far it steps back for a project (see look.ts) */
+  mood = { cap: 4, duck: 0, shade: 0, at: new THREE.Vector2(0.5, 0.5) };
+
+  /** test builds: the brightest luminance the film just drew, ignoring grain */
+  peak() {
+    const { width: w, height: h } = this.print, px = new Uint8Array(w * h * 4), seen = new Uint32Array(256);
+    this.r.readRenderTargetPixels(this.print, 0, 0, w, h, px);
+    const lin = (v: number) => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    const table = Float32Array.from({ length: 256 }, (_, i) => lin(i));
+    let dark = 0;
+    for (let i = 0; i < px.length; i += 4) { const y = 0.2126 * table[px[i]] + 0.7152 * table[px[i + 1]] + 0.0722 * table[px[i + 2]]; seen[Math.min(255, (y * 255) | 0)]++; if (y < 0.03) dark++; }
+    let n = 0, top = 255;
+    while (top > 0 && (n += seen[top]) < w * h * 0.0001) top--;
+    return { top: (top + 1) / 255, dark: dark / (w * h) };
+  }
+
   /** lens: 0 everything sharp (the city) → 1 shallow focus (the forest) */
   render(scene: THREE.Scene, cam: THREE.PerspectiveCamera, time: number, lens: number, focus: number) {
     const { r, m, t } = this;
@@ -132,19 +154,21 @@ export class Film {
     if (soft) { this.smear(t[0], t[1], t[0], 1.15); }
     const u = m.finish.uniforms;
     Object.assign(u.tScene, { value: this.scene.texture }); u.tBloom.value = t[2].texture; u.tSoft.value = t[0].texture; u.tDepth.value = this.scene.depthTexture;
-    u.time.value = time % 100; u.lens.value = lens; u.dof.value = soft ? lens : 0; u.near.value = cam.near; u.far.value = cam.far; u.focus.value = focus; u.bloomK.value = this.bloom ? 1 : 0;
+    u.time.value = time % 100; u.lens.value = lens; u.dof.value = soft ? lens * Math.min(1, Math.max(0.25, (focus - 40) / 220)) : 0; // gentler close up
+    u.near.value = cam.near; u.far.value = cam.far; u.focus.value = focus; u.bloomK.value = this.bloom ? 1 : 0;
+    u.cap.value = this.mood.cap; u.duck.value = this.mood.duck; u.shade.value = this.mood.shade; u.at.value = this.mood.at;
     this.pass(m.finish, this.stretch ? this.print : null);
     if (this.stretch) { m.copy.uniforms.tSrc.value = this.print.texture; this.pass(m.copy, null); }
   }
 
-  /** the project screens: over the finished picture, at the canvas's own resolution */
-  over(front: THREE.Scene, cam: THREE.PerspectiveCamera, share: Front) {
+  /** the project screens and the street's code: over the finished picture, at the canvas's own resolution */
+  over(front: THREE.Object3D[], cam: THREE.PerspectiveCamera, share: Front) {
     share.uDepth.value = this.scene.depthTexture;
     share.uRange.value.set(cam.near, cam.far);
     this.r.getDrawingBufferSize(share.uSize.value);
     this.r.setRenderTarget(null);
     this.r.autoClear = false;
-    this.r.render(front, cam);
+    for (const o of front) this.r.render(o as THREE.Scene, cam);
     this.r.autoClear = true;
   }
 

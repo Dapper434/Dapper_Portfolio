@@ -6,11 +6,12 @@ import { Film } from "./film";
 import { buildForest, buildGround, makeAir, makeSpores, SUN } from "./forest";
 import { flags } from "../flags";
 import { buildDrawer } from "./drawer";
-import { clamp01, hours, lerp, ss } from "./hours";
+import { clamp01, hours, lerp, setNight, ss } from "./hours";
 import { gate, shotKeys, type Shot } from "./path";
 import { Mirror } from "./mirror";
 import { Governor, guess, TIERS } from "./quality";
 import { buildRing } from "./ring";
+import { cityColours, LOOK, luminance } from "./look";
 import { makeFront } from "./screen";
 import type { Story } from "./story";
 import { bakeStudio } from "./studio";
@@ -92,7 +93,10 @@ export class NightEngine {
   private h = 1;
   private dpr = 1;
   private front = makeFront();
-  private screens = false; // project screens in view: the canvas goes to full resolution
+  private colours = cityColours();
+  private ceiling = luminance(this.colours.edge) * LOOK.ceiling;
+  private crisp = false; // something sharp to draw over the film: the canvas goes to full resolution
+  private screens = false; // project screens in view
   private soft = 1; // the misty forest needs fewer pixels than the city's tiny windows
   private running = false;
   private dead = false;
@@ -105,6 +109,7 @@ export class NightEngine {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.shadowMap.autoUpdate = false;
+    setNight(this.colours.base);
     this.mirror = new Mirror(this.renderer);
     this.gov = new Governor(guess(this.renderer.getContext()));
     this.spend();
@@ -228,8 +233,8 @@ export class NightEngine {
       to.add(o);
       this.load += load;
     };
-    const city = buildCity(this.time, this.gg, tex, this.mirror.wet, TIERS.high.leaves, flags().cars);
-    this.cityRain = makeCityRain(TIERS.high.rain, city.roofs, FLOOR);
+    const city = buildCity(this.time, this.gg, tex, this.mirror.wet, TIERS.high.leaves, flags().cars, this.front, this.colours);
+    this.cityRain = makeCityRain(TIERS.high.rain, city.roofs, FLOOR, this.colours.street);
     const both = new THREE.Group().add(city.root, city.walls);
     const parts = [add(both, b.root, 0.15).then(() => { this.city = city; this.spend(); })];
     await breathe();
@@ -240,10 +245,12 @@ export class NightEngine {
     const ring = buildRing(shots, this.air, tex, flags().leaves, {
       small: Math.min(window.innerWidth, window.innerHeight) < 600,
       aniso: this.renderer.capabilities.getMaxAnisotropy(),
+      pink: this.colours.edge.clone().convertLinearToSRGB(),
+      rim: this.colours.rim.clone().convertLinearToSRGB(),
       upload: (t) => { if (!this.dead) this.renderer.initTexture(t); },
     }, this.front);
     ring.root.position.y = 31;
-    const pictures = Promise.all([ring.start(), this.renderer.compileAsync(ring.front, this.camera)]);
+    const pictures = Promise.all([ring.start(), this.renderer.compileAsync(ring.front, this.camera), city.code && this.renderer.compileAsync(city.code, this.camera)]);
     parts.push(add(ring.root, b.root, 0.1).then(async () => { await pictures; if (this.dead) ring.dispose(); else this.ring = ring; }));
     await Promise.all(parts);
     await dial;
@@ -253,8 +260,16 @@ export class NightEngine {
   /** good game: the city's windows say so for a few seconds */
   cheer() { this.ggAt = performance.now() / 1000; }
 
+  private seen = { at: 0, text: "" };
   /** for ?stats */
-  info() { return `${this.gov.tier}, resolution ${this.dpr.toFixed(2)}, canvas ${this.renderer.domElement.width}x${this.renderer.domElement.height}`; }
+  info() {
+    const now = performance.now();
+    if (this.post.stretch && now - this.seen.at > 1900) {
+      const p = this.post.peak(), edge = luminance(this.colours.edge);
+      this.seen = { at: now, text: `\nluminance: city ${p.top.toFixed(3)} (ceiling ${Math.min(1, this.post.mood.cap).toFixed(3)}), street code ${this.ceiling.toFixed(3)}, frame edge ${edge.toFixed(3)}, teal ${(luminance(this.colours.rim) * LOOK.rim).toFixed(3)}\ndeep shadow ${(p.dark * 100).toFixed(0)}% of the picture, duck ${this.post.mood.duck.toFixed(2)}` };
+    }
+    return `${this.gov.tier}, resolution ${this.dpr.toFixed(2)}, canvas ${this.renderer.domElement.width}x${this.renderer.domElement.height}${this.post.stretch ? this.seen.text : ""}`;
+  }
 
   skip() { this.intro = INTRO; this.introOn = false; }
 
@@ -264,7 +279,7 @@ export class NightEngine {
     const el = this.renderer.domElement;
     this.w = el.clientWidth || window.innerWidth;
     this.h = el.clientHeight || window.innerHeight;
-    this.renderer.setPixelRatio(this.screens ? Math.max(this.dpr * this.soft, this.sharp()) : this.dpr * this.soft);
+    this.renderer.setPixelRatio(this.crisp ? Math.max(this.dpr * this.soft, this.sharp()) : this.dpr * this.soft);
     this.renderer.setSize(this.w, this.h, false);
     this.mirror.setSize(this.w * this.dpr, this.h * this.dpr);
     this.post.setSize(Math.floor(this.w * this.dpr * this.soft), Math.floor(this.h * this.dpr * this.soft));
@@ -272,7 +287,7 @@ export class NightEngine {
   };
   /** What the project screens are drawn at, whatever the scene can afford.
    *  The scene behind them keeps its own, lower resolution. */
-  private sharp() { return Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(5.4e6 / (this.w * this.h))); }
+  private sharp() { return Math.min(window.devicePixelRatio || 1, 2, Math.sqrt((this.screens ? 5.4e6 : 2.5e6) / (this.w * this.h))); } // small print needs more than street code does
   private onResize = () => {
     const el = this.renderer.domElement;
     if (el.clientWidth === this.w && el.clientHeight === this.h) return;
@@ -333,7 +348,7 @@ let turn = this.introOn ? -(Math.PI / 2) * (Math.floor(this.wait / 1.4) + ss(0.5
     this.light(s, t, open);
     this.aim(s, back, dt);
     const h = hours(s.hour);
-    this.city?.update(h.lamps, h.day, this.cityLow, h.rain, ss(70, 130, this.camera.position.y) * (1 - ss(0.5, 0.8, s.hour)));
+    this.city?.update(h.lamps, h.day, this.cityLow, h.rain, ss(54, 104, this.camera.position.y) * (1 - ss(0.5, 0.8, s.hour)));
     const g0 = now / 1000 - this.ggAt;
     this.gg.value = this.reduced ? (g0 < 7 ? 1 : 0) : ss(0, 0.4, g0) * (1 - ss(6.4, 7, g0));
     // the drawer comes out once the lid is down and the morning is in
@@ -345,8 +360,16 @@ let turn = this.introOn ? -(Math.PI / 2) * (Math.floor(this.wait / 1.4) + ss(0.5
     if (this.city) this.city.root.position.y = 23 * ss(105, 185, this.camera.position.y) * open;
     this.ring?.update(this.at, ss(0, 1, s.ring), t, !this.reduced, dt);
     const screens = !!this.ring?.front.visible;
-    if (screens !== this.screens) { this.screens = this.post.stretch = screens; this.resize(); }
+    const code = this.code(s, h.lamps, open), crisp = screens || code;
+    if (screens !== this.screens || crisp !== this.crisp) { this.screens = screens; this.crisp = this.post.stretch = crisp; this.resize(); }
 
+    // the city steps back while a project is in front, and returns between them
+    const front = screens ? this.ring!.focus : 0, mood = this.post.mood;
+    mood.duck = LOOK.duck * front;
+    mood.shade = LOOK.shade * front;
+    mood.at.set(0.5 + s.ox, 0.5 + s.oy);
+    // the ceiling holds all night; it lifts for the morning, and outside the box
+    mood.cap = lerp(this.ceiling, 4, Math.max(this.lens, ss(0.52, 0.7, s.hour)));
     // the shadows only change when the lid does
     if (this.lens > 0 && Math.abs(lid - this.shadeAt) > 0.015) {
       this.shadeAt = lid;
@@ -355,12 +378,46 @@ let turn = this.introOn ? -(Math.PI / 2) * (Math.floor(this.wait / 1.4) + ss(0.5
     // nothing is worth drawing behind the poster
     if (!this.whole && !this.introOn) return;
     // the wet streets only matter once the camera is down among them
+    const plain = this.city?.air.plain;
+    if (plain) plain.value = 1; // a blurred reflection needs no furniture in its rooms
     if (this.whole) this.mirror.update(this.scene, this.camera, this.lens < 0.9 ? TIERS[this.gov.tier].mirror * (this.screens ? 3 : 1) : 0);
-    this.post.render(this.scene, this.camera, t, this.lens, Math.max(120, this.camera.position.length()));
-    if (this.screens) this.post.over(this.ring!.front, this.camera, this.front);
+    if (plain) plain.value = 0;
+    this.post.render(this.scene, this.camera, t, this.lens, this.subject());
+    if (this.crisp) {
+      const top: THREE.Object3D[] = [];
+      if (code) top.push(this.city!.code!);
+      if (screens) top.push(this.ring!.front);
+      this.post.over(top, this.camera, this.front);
+    }
     this.onFrame?.({ hour: s.hour, veil: s.veil, ring: s.ring, at: this.at, intro: this.intro / INTRO, load: this.load });
     if (this.whole) this.adapt(real);
   };
+
+  /** how far to what we are looking at: the box from outside, the frame in front when inside */
+  private subject() {
+    return this.screens && this.lens < 0.5 ? 17 : Math.max(20, this._c.set(0, 45, 0).distanceTo(this.camera.position));
+  }
+  private _c = new THREE.Vector3();
+
+  /** the machine code on the streets; returns whether there is any to draw */
+  private code(s: Shot, lamps: number, open: number) {
+    const o = this.city?.code;
+    if (!o) return false;
+    const u = o.material.uniforms, away = this.camera.position.length();
+    // from the clearing the streets are too small and too steep to see
+    const k = lamps * open * (1 - ss(215, 250, away)) * (1 - ss(0.5, 0.64, s.hour)); // it goes out before the sky pales
+    o.visible = k > 0.02;
+    if (!o.visible) return false;
+    u.uK.value = k;
+    u.uFog.value = Math.exp(s.fog) * 0.8;
+    // the code's own brightness: under the city's ceiling, like everything else in it
+    u.uTop.value = this.ceiling / luminance(this.colours.street);
+    u.uFine.value = this.gov.tier === "low" ? 0 : 1;
+    this.city!.root.updateWorldMatrix(true, false);
+    o.matrix.copy(this.city!.root.matrixWorld);
+    o.matrixWorldNeedsUpdate = true;
+    return true;
+  }
 
   /** one light, one hour: see hours.ts for how the night changes */
   private light(s: Shot, t: number, open: number) {
@@ -369,7 +426,7 @@ let turn = this.introOn ? -(Math.PI / 2) * (Math.floor(this.wait / 1.4) + ss(0.5
     const inside = ss(66, 48, this.camera.position.y) * (this.insideBox(4) ? 1 : 0);
     const out = 1 - inside;
     this.lens = out;
-    const soft = out > 0.02 ? 0.82 : this.screens ? 0.74 : 1; // behind the projects the city is dark and mostly covered
+    const soft = out > 0.02 ? 0.82 : this.screens ? 0.74 : 0.86; // a dark, wet city hides it, and what must be sharp is drawn over the top
     if (soft !== this.soft) {
       this.soft = soft;
       this.resize();
@@ -388,10 +445,10 @@ let turn = this.introOn ? -(Math.PI / 2) * (Math.floor(this.wait / 1.4) + ss(0.5
     const fog = this.scene.fog as THREE.FogExp2;
     fog.density = Math.exp(s.fog);
     fog.color.copy(this.low);
-    this.hemi.intensity = lerp(1.05, 1.6, first) + dawn * 1.2 + inside * lerp(0.75, 0.5, first);
+    this.hemi.intensity = lerp(1.05, 1.6, first) + dawn * 1.2 - inside * lerp(0.45, -0.5, first);
     this.hemi.color.set("#a9c4b4").lerp(this.tmp.set("#f6e9cf"), dawn);
     h.wood("sun", this.key.color);
-    this.key.intensity = lerp(1.5, 1.9, first) * lerp(0.55, 1, out) + dawn * 3;
+    this.key.intensity = lerp(1.5, 1.9, first) * lerp(lerp(0.2, 0.55, first), 1, out) + dawn * 3;
     air.sun.value.copy(this.key.color).multiplyScalar(this.key.intensity * 0.42);
     const grey = (this.low.r + this.low.g + this.low.b) / 3;
     air.sky.value.copy(this.low).lerp(this.tmp.setRGB(grey, grey, grey), 0.55).multiplyScalar(lerp(2.7, 1.9, first) - dawn * 0.4);
@@ -404,7 +461,7 @@ let turn = this.introOn ? -(Math.PI / 2) * (Math.floor(this.wait / 1.4) + ss(0.5
     const unlit = this.tmp.set("#5b4643").multiplyScalar(0.35 + 0.5 * dawn);
     this.rim.color.set("#FF5277").multiplyScalar(0.7 * on).add(unlit.clone().multiplyScalar(1 - on));
     this.dial.color.set("#FF5277").multiplyScalar(3.5 * on).add(unlit.multiplyScalar(1 - on));
-    this.neon.color.set("#FF5277").lerp(this.tmp.set("#ffb060"), open);
+    this.neon.color.set("#FF5277").lerp(this.colours.street, open);
     this.neon.position.set(0, lerp(80, 74, open), lerp(6, -4, open));
     this.neon.intensity = lerp(170, 70, open) * on * (1 - inside);
     // leaves never turn pink: they only see the box once its light is amber
@@ -454,6 +511,12 @@ let turn = this.introOn ? -(Math.PI / 2) * (Math.floor(this.wait / 1.4) + ss(0.5
     const reach = Math.min(1, Math.max(0.02, s.py / 150)) * (this.reduced ? 0 : 1);
     this._a.set(s.px + this.ease.x * 16 * reach, s.py - this.ease.y * 9 * reach, s.pz);
     this._b.set(s.lx, s.ly, s.lz);
+    if (!this.reduced && this.lens < 1) {
+      // held, not mounted: a breath of movement, too slow to notice as movement
+      const t = this.time.value, k = (1 - this.lens) * 0.07;
+      this._a.x += (Math.sin(t * 0.53) + Math.sin(t * 0.31 + 2)) * k; this._a.y += (Math.sin(t * 0.47 + 1) + Math.sin(t * 0.79)) * k * 0.6;
+      this._b.x += Math.sin(t * 0.37 + 4) * k * 1.6; this._b.y += Math.sin(t * 0.43 + 3) * k * 1.6;
+    }
     let fov = s.fov;
     if (back < 1) {
       // the opening starts close over the dial
@@ -481,7 +544,7 @@ let turn = this.introOn ? -(Math.PI / 2) * (Math.floor(this.wait / 1.4) + ss(0.5
     this.dpr = keep * Math.min(window.devicePixelRatio || 1, q.ratio, phone ? 1.5 : 2, Math.sqrt(q.pixels / (window.innerWidth * window.innerHeight)));
     this.post.bloom = q.bloom;
     this.post.focus = q.focus;
-    if (this.city) this.city.leaves.count = q.leaves;
+    if (this.city) { this.city.leaves.count = q.leaves; this.city.air.layers.value = q.fog; }
     if (this.cityRain) this.cityRain.geometry.instanceCount = q.rain;
   }
 
@@ -489,7 +552,7 @@ let turn = this.introOn ? -(Math.PI / 2) * (Math.floor(this.wait / 1.4) + ss(0.5
   private adapt(dt: number) {
     const go = this.gov.tick(dt);
     if (!go) return;
-    if (go === "down" && this.keep === 1) this.keep = 0.86; // slightly fewer pixels, before anything is switched off
+    if (go === "down" && this.keep > 0.8) this.keep *= 0.86; // slightly fewer pixels, twice, before anything is switched off
     else if (this.gov.step(go === "down" ? -1 : 1)) this.keep = 1;
     else if (go === "down" && this.keep > 0.62) this.keep *= 0.86; // nothing left to switch off: fewer pixels
     else return;

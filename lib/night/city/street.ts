@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { CityAir } from "./facade";
+import { FOG_NEEDS, STREET_FOG, type CityAir } from "./facade";
 import { AVENUE, FLOOR, KICC } from "./plan";
 
 export type Wet = { map: THREE.IUniform<THREE.Texture | null>; view: THREE.IUniform<THREE.Matrix4>; on: THREE.IUniform<number> };
@@ -15,7 +15,8 @@ export function buildStreet(air: CityAir, wet: Wet) {
       uniform mat4 uView; varying vec3 vW; varying vec4 vR;
       void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vR = uView * w; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: /* glsl */ `
-      uniform vec3 fogColor, uSky, uMist; uniform float fogDensity, uLit, uWet, uT, uOn, uFar; uniform sampler2D uMap; varying vec3 vW; varying vec4 vR;
+      uniform vec3 fogColor, uSky, uMist, uTeal; uniform float fogDensity, uLit, uWet, uT, uOn, uFar; uniform sampler2D uMap; varying vec3 vW; varying vec4 vR;
+      ${FOG_NEEDS}
       float h2(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
       float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1,0)), f.x), mix(h2(i + vec2(0,1)), h2(i + 1.0), f.x), f.y); }
       float line(float d, float w, float aa){ return 1.0 - smoothstep(w, w + aa, abs(d)); }
@@ -34,11 +35,11 @@ export function buildStreet(air: CityAir, wet: Wet) {
         vec3 c = mix(walk, tar, road);
         // paint: a broken centre line and edge lines on the avenue
         float paint = line(ave, 0.03, aa) * step(0.45, fract(p.x * 0.42)) + line(ave - 1.28, 0.022, aa) + line(ave - 0.68, 0.02, aa) * step(0.6, fract(p.x * 0.42));
-        c = mix(c, vec3(0.34, 0.33, 0.3), clamp(paint, 0.0, 1.0) * step(ave, 1.42) * (0.4 + 0.5 * grain));
+        c = mix(c, vec3(0.34, 0.33, 0.3), clamp(paint, 0.0, 1.0) * step(ave, 1.42) * (0.12 + 0.2 * grain));
         // pools of light under the lamps
         vec2 lp = vec2(mod(p.x + 46.0 + 4.5, 9.0) - 4.5, ave - 1.75);
-        float pool = exp(-dot(lp, lp) * 0.32) * 1.0 + exp(-ave * ave * 0.09) * 0.14 + 0.07;
-        vec3 lit = vec3(1.0, 0.55, 0.23) * pool * (2.5 + 5.0 * uFar) * uLit + uSky * 0.5;
+        float pool = exp(-dot(lp, lp) * 0.55) + exp(-ave * ave * 0.14) * 0.07 + 0.03;
+        vec3 lit = uAmber * pool * (6.0 + 3.0 * uFar) * uLit + uSky * 0.45;
         vec3 V = normalize(cameraPosition - vW);
         // water: roughness from the grain, near zero in the puddles
         float puddle = smoothstep(0.56, 0.66, n2(p * 0.62 + 3.0) * 0.72 + n2(p * 2.3) * 0.28) * uWet;
@@ -57,16 +58,17 @@ export function buildStreet(air: CityAir, wet: Wet) {
           vec3 r1 = textureLod(uMap, uv + vec2(0.0, 0.035 * rough), lod + 0.6).rgb;
           vec3 r2 = textureLod(uMap, uv - vec2(0.0, 0.03 * rough), lod + 0.6).rgb;
           seen = (r0 * 2.0 + r1 + r2) * 0.25;
+          // wet tar gives back two colours only: the street's amber and the city's teal
+          float bright = max(seen.r, max(seen.g, seen.b));
+          seen = bright * mix(uTeal / max(uTeal.g, uTeal.b), uAmber / uAmber.r, smoothstep(-0.05, 0.25, (seen.r - seen.b) / max(bright, 1e-4)));
         }
         float shine = uWet * mix(mix(0.25, 0.95, road), 1.0, puddle);
         vec3 col = c * lit * (1.0 - 0.45 * uWet * road) + seen * clamp(fr * 2.7 + 0.075 * uWet, 0.0, 1.0) * shine;
         gl_FragColor = vec4(col, 1.0);
-        float dist = length(vW - cameraPosition), k = dist * fogDensity, f = 1.0 - exp(-k * k);
-        float low = (1.0 - exp(-k * k * 3.0)) * 0.42 * (1.0 - smoothstep(34.0, 70.0, dist));
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, uMist * 0.7 + vec3(0.085, 0.045, 0.02) * uLit, max(f, low));
+        ${STREET_FOG}
       }`,
   });
-  Object.assign(m.uniforms, { uLit: air.lit, uWet: air.wet, uT: air.t, uSky: air.sky, uMap: wet.map, uView: wet.view, uOn: wet.on, uFar: air.far, uMist: air.mist });
+  Object.assign(m.uniforms, { uLit: air.lit, uWet: air.wet, uT: air.t, uSky: air.sky, uMap: wet.map, uView: wet.view, uOn: wet.on, uFar: air.far, uMist: air.mist, uLayers: air.layers, uAmber: air.amber, uTeal: air.teal });
   const o = new THREE.Mesh(g, m);
   o.position.y = FLOOR - 0.02;
   o.frustumCulled = false;

@@ -1,6 +1,7 @@
 /* 2am to sunrise. Night Garden: deep green, blush, one hibiscus light. */
 :root{
   --paper:#14201A; --ink:#F9E8E3; --ink-2:#D5CDC2; --rule:#3F5B41;
+  --city-base:#131F1D; --city-street:#C98A4B; --city-accent:#3E8F8A; --frame-edge:#FF5277; --frame-rim:#2F6F6B;
   --shu:#FF5277; --n-lift:#1D2C24;
   --n-btn:#F9E8E3; --n-btn-ink:#14201A; --n-veil:#14201A;
   --focus:#F5CF6B; --accent-gold:#F5CF6B; --on-gold:#14201A; --n-toast:#14201A;
@@ -149,7 +150,7 @@ img, svg{display:block;}
 .n-pin{position:sticky; top:0; height:100svh;}
 .n-pin::after{
   content:''; position:absolute; inset:auto 0 0; height:128px; pointer-events:none;
-  background:linear-gradient(0deg, color-mix(in srgb, var(--n-veil) 92%, transparent) 40%, transparent);
+  background:linear-gradient(0deg, transparent, color-mix(in srgb, var(--n-veil) 90%, transparent) 26%, color-mix(in srgb, var(--n-veil) 90%, transparent) 46%, transparent);
 }
 .n-picks, .n-stack{z-index:1;}
 .n-stack{position:absolute; inset:0 auto 0 var(--edge-l); width:min(26rem, 35vw);}

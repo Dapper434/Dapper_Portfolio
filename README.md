@@ -18,11 +18,17 @@ made in code; there are no stock models or photos.
 | `components/Stage.tsx` | Joins the scroll, the words and the 3D |
 | `lib/night/path.ts` | The camera's script, pinned to page sections |
 | `lib/night/hours.ts` | How the light changes from 2am to 6am |
+| `lib/night/look.ts` | The city's brightness ceiling, how far it dips behind a project, the teal back-glow |
+| `lib/night/screen.ts` | The project screens and the sharp pass they are drawn in |
 | `lib/night/quality.ts` | High, medium and low quality, and when to switch |
 | `scripts/` | Bakes the textures, outlines and posters in `public/` |
 
 After changing how the first scene looks, retake the posters: build, serve on
-port 3102, then `node scripts/shoot-posters.mjs`.
+port 3102, then `node scripts/shoot-posters.mjs`. When a project's site changes,
+`node scripts/shoot-projects.mjs exodus` retakes its pictures (no name: all five).
+
+The scene's colours are CSS variables at the top of `app/globals.css`:
+`--city-base`, `--city-street`, `--city-accent`, `--frame-edge`, `--frame-rim`.
 
 ## The game layer
 
@@ -42,7 +48,8 @@ To see the opening again, clear this site's storage or use a private window.
 
     NEXT_PUBLIC_TEST=1 npm run build
 
-- `?stats` shows live frame rate, quality level and resolution.
+- `?stats` shows live frame rate, quality level and resolution, and the measured
+  luminance of the city against its ceiling and the pink frame edge.
 - `?leaves=on` puts the leaves back round the project screens.
 - `?road=cars` brings the car lights back in place of the code.
 - `?drawer` opens the drawer without clearing the levels: `/?drawer#contact`.

@@ -1,11 +1,11 @@
 export type Tier = "high" | "medium" | "low";
-export type Setting = { pixels: number; ratio: number; mirror: number; focus: boolean; bloom: boolean; leaves: number; rain: number };
+export type Setting = { pixels: number; ratio: number; mirror: number; focus: boolean; bloom: boolean; leaves: number; rain: number; fog: number };
 
 /** what each tier may spend. Reflections go first, then the film effects. */
 export const TIERS: Record<Tier, Setting> = {
-  high: { pixels: 2.6e6, ratio: 2, mirror: 2, focus: true, bloom: true, leaves: 3600, rain: 900 },
-  medium: { pixels: 1.5e6, ratio: 1.5, mirror: 3, focus: true, bloom: true, leaves: 2600, rain: 700 },
-  low: { pixels: 0.95e6, ratio: 1.5, mirror: 0, focus: false, bloom: false, leaves: 1400, rain: 350 },
+  high: { pixels: 2.6e6, ratio: 2, mirror: 2, focus: true, bloom: true, leaves: 3600, rain: 900, fog: 3 },
+  medium: { pixels: 1.5e6, ratio: 1.5, mirror: 3, focus: true, bloom: true, leaves: 2600, rain: 700, fog: 3 },
+  low: { pixels: 0.95e6, ratio: 1.5, mirror: 0, focus: false, bloom: false, leaves: 1400, rain: 350, fog: 1 },
 };
 const ORDER: Tier[] = ["low", "medium", "high"];
 

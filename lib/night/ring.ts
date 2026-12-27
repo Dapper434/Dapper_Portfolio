@@ -13,8 +13,8 @@ const C = new THREE.Color();
 
 const R = 17;
 
-/** The five projects as screens on a ring. The frames and their light belong to
- *  the scene; the pictures are in `front`, drawn sharp on top (see screen.ts).
+/** The five projects as screens on a ring. The frames belong to the scene;
+ *  the pictures and their light are in `front`, drawn sharp on top (screen.ts).
  *  The leaves grow behind the frame and only catch the moon. */
 export function buildRing(shots: string[], air: Air, tex: Tex, leafy: boolean, setup: ScreenSetup, share: Front) {
   const root = new THREE.Group();
@@ -32,25 +32,12 @@ export function buildRing(shots: string[], air: Air, tex: Tex, leafy: boolean, s
     g.computeVertexNormals();
     return g;
   };
-  const face = bend(plate(), R);
+  const face = bend(plate(false), R), aura = bend(plate(true), R);
   const back = bend(new THREE.BoxGeometry(W + 0.5, H + 0.5, 0.35, 28, 1, 1), R + 0.24);
   const board = new THREE.MeshLambertMaterial({ color: "#2a332b" });
 
   const hw = W / 2 + 0.25;
   const hh = H / 2 + 0.25;
-
-  // the light a screen throws on the damp air round it
-  const GW = W + 10, GH = H + 9;
-  const halo = bend(new THREE.PlaneGeometry(GW, GH, 28, 1), R + 0.62);
-  const glowM = () => new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, side: THREE.DoubleSide,
-    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
-    uniforms: { k: { value: 0 }, color: { value: new THREE.Color("#F9E8E3") } },
-    vertexShader: "varying vec2 p; void main(){ p = (uv - 0.5) * vec2(" + GW.toFixed(1) + ", " + GH.toFixed(1) + "); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-    fragmentShader: `uniform float k; uniform vec3 color; varying vec2 p;
-      void main(){ float d = length(max(abs(p) - vec2(${(W / 2).toFixed(2)}, ${(H / 2).toFixed(2)}), 0.0));
-        gl_FragColor = vec4(color * k * (0.085 * exp(-d * 2.2) + 0.03 * exp(-d * 0.45)) * smoothstep(4.4, 2.2, d), 1.0); }`,
-  });
 
   const leafM = new THREE.MeshLambertMaterial({ map: tex.leaf, alphaTest: 0.45, side: THREE.DoubleSide });
   sway(leafM, air.t, 0.1, "position.y");
@@ -68,13 +55,9 @@ export function buildRing(shots: string[], air: Air, tex: Tex, leafy: boolean, s
 
   const cards = shots.map((src, i) => {
     const g = new THREE.Group();
-    const screen = new Screen(face, src, setup, share);
-    front.add(screen.mesh);
-    const glow = glowM();
+    const screen = new Screen(face, aura, src, setup, share);
+    front.add(screen.light, screen.mesh);
     g.add(new THREE.Mesh(back, board));
-    const light = new THREE.Mesh(halo, glow);
-    light.renderOrder = 5;
-    g.add(light);
     if (leafy) {
       const leaves = new THREE.InstancedMesh(leafG, leafM, LEAVES);
       for (let k = 0; k < LEAVES; k++) {
@@ -93,12 +76,14 @@ export function buildRing(shots: string[], air: Air, tex: Tex, leafy: boolean, s
     }
     g.rotation.y = -i * STEP;
     root.add(g);
-    return { g, screen, glow };
+    return { g, screen };
   });
 
-  return {
+  const out = {
     root,
     front,
+    /** 1 while a project is square in front, 0 between two of them */
+    focus: 0,
     start: () => Promise.all(cards.map((c) => c.screen.start())),
     dispose() { cards.forEach((c) => c.screen.dispose()); },
     /** at: which project is in front, as a running number; k: 0 away → 1 in place */
@@ -106,15 +91,16 @@ export function buildRing(shots: string[], air: Air, tex: Tex, leafy: boolean, s
       if (root.visible && k <= 0.01) cards.forEach((c) => c.screen.release());
       root.visible = front.visible = k > 0.01;
       if (!root.visible) return;
+      out.focus = k * Math.max(0, 1 - Math.pow(Math.min(1, Math.abs(at - Math.round(at)) * 2.2), 2));
       root.rotation.y = at * STEP + (1 - k) * -1.5;
       cards.forEach((c, i) => {
         const near = Math.max(0, 1 - Math.abs(at - i) * 1.6);
         c.g.position.y = (1 - k) * -26 + (moving ? Math.sin(t * 0.5 + i * 1.9) * 0.16 : 0) + (i % 2 ? 0.5 : -0.3) * (1 - near);
-        c.glow.uniforms.k.value = near;
         c.screen.update(Math.abs(at - i), near, dt);
       });
       root.updateWorldMatrix(true, true);
-      cards.forEach((c) => { c.screen.mesh.matrix.copy(c.g.matrixWorld); c.screen.mesh.matrixWorldNeedsUpdate = true; });
+      cards.forEach((c) => { for (const m of [c.screen.light, c.screen.mesh]) { m.matrix.copy(c.g.matrixWorld); m.matrixWorldNeedsUpdate = true; } });
     },
   };
+  return out;
 }

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { IN_FRONT, type Front } from "../screen";
 import type { CityAir } from "./facade";
 import { AVENUE, FLOOR } from "./plan";
 
@@ -34,16 +35,19 @@ const texture = (data: Uint8Array, w: number, h: number) => {
   return t;
 };
 
-const ROW = 0.66; // one byte to a line, millimetres along the road
-const WIDE = 0.62;
+const ROW = 1.55; // from one digit to the next along the road: drawn long, like real road markings
+const WIDE = 0.62; // one digit across
 
-export function buildCode(air: CityAir, r: () => number) {
+/** Drawn over the finished film at the canvas's own resolution, like the
+ *  project screens, so focus and grain never soften it. Each dot is worked out
+ *  as a shape, not read from a picture: it stays square however close you get. */
+export function buildCode(air: CityAir, front: Front, r: () => number) {
   const lanes: number[] = [], speed: number[] = [];
-  const lane = (axis: 0 | 1, at: number, dir: number, v: number, size = 1) => { lanes.push(axis, at, dir, r()); speed.push(v / size, size); };
-  // one wide listing each way down the avenue, large enough to read
-  for (const s of [1, -1]) lane(0, AVENUE - s * 0.69, s, 3.2 + r(), 1.95);
-  for (let i = 0; i < 6; i++) for (const s of [-1, 1]) if (Math.abs(-20.9 + i * 7.2 - AVENUE) > 3) lane(0, -20.9 + i * 7.2 + s * -0.36, s, 1.6 + r() * 1.4);
-  for (let i = 0; i < 12; i++) for (const s of [-1, 1]) lane(1, -42.2 + i * 7.6 + s * 0.36, s, 1.5 + r() * 1.3);
+  const lane = (axis: 0 | 1, at: number, dir: number, v: number, cols = 1) => { lanes.push(axis, at, dir, r()); speed.push(v, cols); };
+  // a full listing, two digits to the byte, each way down the avenue; it comes first so a slow phone keeps it
+  for (const s of [1, -1]) lane(0, AVENUE - s * 0.69, s, 1.9 + r() * 0.5, 2);
+  for (let i = 0; i < 6; i++) for (const s of [-1, 1]) if (Math.abs(-20.9 + i * 7.2 - AVENUE) > 3) lane(0, -20.9 + i * 7.2 + s * -0.37, s, 1.6 + r() * 1.2);
+  for (let i = 0; i < 12; i++) for (const s of [-1, 1]) lane(1, -42.2 + i * 7.6 + s * 0.38, s, 1.5 + r() * 1.1);
 
   const glyphs = new Uint8Array(16 * 5 * 7);
   FACE.forEach((rows, g) => rows.forEach((bits, y) => { for (let x = 0; x < 5; x++) glyphs[y * 80 + g * 5 + x] = (bits >> (4 - x)) & 1 ? 255 : 0; }));
@@ -55,52 +59,69 @@ export function buildCode(air: CityAir, r: () => number) {
   g.setAttribute("aSpeed", new THREE.InstancedBufferAttribute(new Float32Array(speed), 2));
   g.instanceCount = speed.length / 2;
   const m = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, side: THREE.DoubleSide,
-    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
-    uniforms: { uT: air.t, uLit: air.lit, uFar: air.far, uFace: { value: texture(glyphs, 80, 7) }, uCode: { value: texture(Uint8Array.from(PROGRAM), PROGRAM.length, 1) } },
+    transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    uniforms: {
+      ...front, uT: air.t, uAmber: air.amber, uFace: { value: texture(glyphs, 80, 7) }, uCode: { value: texture(Uint8Array.from(PROGRAM), PROGRAM.length, 1) },
+      uK: { value: 0 }, uTop: { value: 0.1 }, uFog: { value: 0.02 }, uFine: { value: 1 },
+    },
     vertexShader: /* glsl */ `
-      attribute vec4 aLane; attribute vec2 aSpeed; varying vec2 vP; varying float vD; flat varying vec3 vL;
+      attribute vec4 aLane; attribute vec2 aSpeed; varying vec2 vP; varying float vD, vZ, vAxis; flat varying vec4 vL;
       void main(){
+        vAxis = aLane.x;
         float L = aLane.x < 0.5 ? 100.0 : 56.0;
-        // characters stand upright for someone looking along the road
-        vec2 q = vec2(position.x * ${WIDE.toFixed(2)} * aSpeed.y, position.y * L); vP = q / aSpeed.y; vL = vec3(aLane.z, aLane.w, aSpeed.x);
-        vec3 p = aLane.x < 0.5 ? vec3(q.y, ${(FLOOR + 0.03).toFixed(2)}, aLane.y + q.x) : vec3(aLane.y + q.x, ${(FLOOR + 0.035).toFixed(3)}, -q.y);
-        vec4 v = modelViewMatrix * vec4(p, 1.0); vD = -v.z; gl_Position = projectionMatrix * v; }`,
+        // digits stand upright for someone looking along the road
+        vP = vec2(position.x * ${WIDE.toFixed(2)} * aSpeed.y, position.y * L); vL = vec4(aLane.z, aLane.w, aSpeed);
+        vec3 p = aLane.x < 0.5 ? vec3(vP.y, ${(FLOOR + 0.03).toFixed(2)}, aLane.y + vP.x) : vec3(aLane.y + vP.x, ${(FLOOR + 0.035).toFixed(3)}, -vP.y);
+        vec4 v = modelViewMatrix * vec4(p, 1.0); vD = length(v.xyz); vZ = -v.z; gl_Position = projectionMatrix * v; }`,
     fragmentShader: /* glsl */ `
-      uniform float uT, uLit, uFar; uniform sampler2D uFace, uCode; varying vec2 vP; varying float vD; flat varying vec3 vL;
+      uniform float uT, uK, uTop, uFog, uFine; uniform vec3 uAmber; uniform sampler2D uFace, uCode; varying vec2 vP; varying float vD, vAxis; flat varying vec4 vL;
+      ${IN_FRONT}
       float h1(float x){ return fract(sin(x * 91.7 + vL.y * 57.0) * 4371.3); }
-      void main(){
-        float s = (vP.y - vL.x * vL.z * uT) / ${ROW.toFixed(2)} + vL.y * 900.0 + 4000.0;
-        float row = floor(s), up = fract(s);
+      vec3 srgb(vec3 c){ return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
+      // how much of the pixel at p, of size a, is covered by lit dots
+      float ink(vec2 p, vec2 a, out float power){
+        float s = p.y + vL.y * 900.0 + 4000.0, row = floor(s), up = s - row;
         // code travels in bursts, brightest at the front
-        float burst = floor(row / 26.0), at = row - burst * 26.0; if (vL.x > 0.0) at = 25.0 - at;
-        float size = 17.0 + floor(h1(burst) * 8.0);
-        float along = burst * 26.0; along = vL.x > 0.0 ? along + 26.0 - s : s - along;
-        float on = step(at, size) * smoothstep(0.0, 1.0, along) * smoothstep(size + 1.0, size - 4.0, along), front = exp(-along * 0.2);
-        float power = on * (0.55 + 0.45 * front) * (1.0 - 0.3 * at / 26.0);
-        // which byte, which digit, which dot
-        float byte = floor(texelFetch(uCode, ivec2(int(mod(-row, ${PROGRAM.length.toFixed(1)})), 0), 0).r * 255.0 + 0.5);
-        float x = vP.x / ${WIDE.toFixed(2)} + 0.5, side = step(0.5, x);
-        float digit = side > 0.5 ? mod(byte, 16.0) : floor(byte / 16.0);
-        vec2 q = vec2((fract(x * 2.0) - 0.12) / 0.76 * 5.0, (up - 0.1) / 0.8 * 7.0), aa = fwidth(vec2(x * 2.0 / 0.76 * 5.0, s / 0.8 * 7.0));
-        float ink = 0.0;
-        if (q.x > 0.0 && q.x < 5.0 && q.y > 0.0 && q.y < 7.0) {
-          float bit = texelFetch(uFace, ivec2(int(digit) * 5 + int(q.x), 6 - int(q.y)), 0).r;
-          vec2 f = abs(fract(q) - 0.5);
-          float dots = 1.0 - smoothstep(0.36, 0.5, max(f.x, f.y)) * 0.7;
-          ink = bit * mix(dots, 0.8, smoothstep(0.3, 0.8, max(aa.x, aa.y)));
-        }
-        // too small to read from here: a steady line of light instead of sparkle
-        float col = abs(fract(x * 2.0) - 0.5) * 2.0, line = abs(up - 0.5) * 2.0;
-        float thread = (1.0 - col * col) * mix(1.0 - line * line, 0.55, smoothstep(2.0, 5.0, aa.y)) * 0.36;
-        ink = mix(ink, thread, smoothstep(0.8, 1.9, max(aa.x, aa.y)));
-        float wash = (1.0 - 4.0 * (x - 0.5) * (x - 0.5)) * 0.055;
-        vec3 amber = vL.x > 0.0 ? vec3(1.0, 0.44, 0.09) : vec3(1.0, 0.64, 0.27);
-        gl_FragColor = vec4(amber * (ink * (1.35 + 1.5 * front) + wash) * power * (0.3 + 0.7 * uLit) * (1.0 + uFar) * exp(-vD * 0.014), 1.0);
+        float burst = floor(row / 26.0), along = vL.x > 0.0 ? (burst + 1.0) * 26.0 - s : s - burst * 26.0, size = 15.0 + floor(h1(burst) * 9.0);
+        power = 0.74 + 0.26 * exp(-along * 0.2);
+        float on = smoothstep(0.0, 0.6, along) * smoothstep(size + 1.0, size - 5.0, along);
+        // which byte, which digit: two abreast on the avenue, one after the other elsewhere
+        float n = mod(-row, ${(PROGRAM.length * 2).toFixed(1)}), col = clamp(floor(p.x), 0.0, vL.w - 1.0);
+        float at = vL.w > 1.5 ? mod(n, ${PROGRAM.length.toFixed(1)}) : floor(n / 2.0), low = vL.w > 1.5 ? col : mod(n, 2.0);
+        float byte = floor(texelFetch(uCode, ivec2(int(at), 0), 0).r * 255.0 + 0.5), digit = low > 0.5 ? mod(byte, 16.0) : floor(byte / 16.0);
+        vec2 q = vec2((p.x - col - 0.11) / 0.78 * 5.0, (up - 0.11) / 0.78 * 7.0);
+        if (q.x <= 0.0 || q.x >= 5.0 || q.y <= 0.0 || q.y >= 7.0) return 0.0;
+        float bit = texelFetch(uFace, ivec2(int(digit) * 5 + int(q.x), 6 - int(q.y)), 0).r;
+        vec2 f = abs(fract(q) - 0.5), w = max(a * vec2(6.4, 9.0), 1e-4);
+        // the dots join into strokes; a hair of dark shows between them only up close
+        vec2 e = clamp((0.48 - f) / w + 0.5, 0.0, 1.0);
+        return on * bit * mix(1.0, e.x * e.y, smoothstep(0.16, 0.05, max(w.x, w.y)));
+      }
+      void main(){
+        // most of every lane is behind a building: stop there before doing any work
+        float seen = inFront();
+        // one street at a time through a junction
+        float z = -vP.y;
+        if (vAxis > 0.5) seen *= smoothstep(2.6, 4.6, abs(z - ${AVENUE.toFixed(1)})) * smoothstep(0.9, 1.7, abs(mod(z + 24.5, 7.2) - 3.6));
+        if (seen < 0.01) discard;
+        vec2 p = vec2(vP.x / ${WIDE.toFixed(2)} + vL.w * 0.5, (vP.y - vL.x * vL.z * uT) / ${ROW.toFixed(2)}), dx = dFdx(p), dy = dFdy(p), a = fwidth(p);
+        float k, c = 0.0, power;
+        if (uFine > 0.5) {
+          // four reads inside the pixel, so small digits stay digits instead of turning to noise
+          c = (ink(p + dx * 0.125 + dy * 0.375, a * 0.5, k) + ink(p - dx * 0.125 - dy * 0.375, a * 0.5, k)
+             + ink(p + dx * 0.375 - dy * 0.125, a * 0.5, k) + ink(p - dx * 0.375 + dy * 0.125, a * 0.5, k)) * 0.25;
+          ink(p, a, power);
+        } else c = ink(p, a, power);
+        // so far off that a digit is under three pixels tall: a faint thread of light
+        c = mix(c, 0.3 * smoothstep(0.0, 0.2, fract(p.x)) * smoothstep(1.0, 0.8, fract(p.x)), smoothstep(0.3, 0.6, max(a.x, a.y)));
+        float air = exp(-vD * vD * uFog * uFog);
+        float cover = c * uK * air * seen;
+        gl_FragColor = vec4(srgb(uAmber * uTop * power) * cover, cover);
       }`,
   });
   const o = new THREE.Mesh(g, m);
   o.frustumCulled = false;
-  o.renderOrder = 5;
+  o.matrixAutoUpdate = false;
   return o;
 }

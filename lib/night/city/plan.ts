@@ -27,7 +27,9 @@ export function plan() {
     const look = b.look ?? (r() < 0.42 ? 0 : r() < 0.5 ? 1 : r() < 0.55 ? 3 : 2);
     // whole storeys only, or the windows would be cut at the roof
     const h = Math.max(2, Math.round(b.h / STOREY)) * STOREY + 0.24;
-    const o: Block = { y: 0, seed: r(), lit: 0.16 + r() * r() * 0.5, paint: PAINT[look][(r() * PAINT[look].length) | 0], roof: true, ...b, look, h };
+    // one block in five is asleep; the rest keep a third to two thirds of their rooms lit
+    const seed = r(), asleep = r(), awake = r();
+    const o: Block = { y: 0, seed, lit: asleep < 0.2 ? 0.01 : 0.3 + awake * 0.42, paint: PAINT[look][(r() * PAINT[look].length) | 0], roof: true, ...b, look, h };
     blocks.push(o);
     return o;
   };
@@ -40,7 +42,7 @@ export function plan() {
     if (tall > 10.5) {
       // a tower on a podium, stepping back near the top
       const w = 4.6 + r() * 0.7, d = 4.4 + r() * 0.5;
-      const pod = add({ x: gx, z: gz, w, d, h: 1.7 + r() * 1.7, look: 1, lit: 0.6 });
+      const pod = add({ x: gx, z: gz, w, d, h: 1.7 + r() * 1.7, look: 1, lit: Math.abs(Math.round(gx * 3 + gz)) % 3 ? 0.5 : 0.02 });
       const t = add({ x: gx + (r() - 0.5) * 0.5, z: gz, w: w * (0.62 + r() * 0.16), d: d * (0.62 + r() * 0.16), h: tall - pod.h, y: pod.h, look: r() < 0.6 ? 2 : 1 });
       if (r() < 0.65) add({ x: t.x, z: t.z, w: t.w * 0.64, d: t.d * 0.64, h: 1.7 + r() * 2.6, y: t.y + t.h, look: t.look, paint: t.paint, lit: t.lit });
     } else if (r() < 0.45) {

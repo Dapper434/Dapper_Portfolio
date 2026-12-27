@@ -32,15 +32,15 @@ export const cues: Cue[] = [
   // fall feels steady although the world gets forty times smaller
   { el: "enter", at: 0.42, shot: { ...gate, ox: 0, px: 0, py: 186, pz: 124, ly: 34, lz: -4, fov: 40, fog: L(0.0009) } },
   { el: "enter", at: 0.72, shot: { ...gate, ox: 0, px: -4, py: 98, pz: 46, ly: 18, lz: -6, fov: 44, fog: L(0.006) } },
-  { el: "enter", at: 0.96, shot: { ...inside, px: -12, py: 54, pz: 25, lx: 5, ly: 17, lz: -9, veil: 0.2 } },
+  { el: "enter", at: 0.96, shot: { ...inside, px: -12, py: 54, pz: 25, lx: 5, ly: 17, lz: -9, veil: 0.2, fog: L(0.0125) } },
   // inside: above the roofs, then down between them
   { el: "inside", at: 0.5, shot: { ...inside, px: -19, py: 31, pz: 22, lx: 8, ly: 20, lz: -9, ox: 0.1 }, phone: { ox: 0, oy: 0.16 } },
-  { el: "about", at: 0.5, shot: { ...inside, px: -33, py: 14.5, pz: 13.4, lx: 10, ly: 15.5, lz: 1, hour: 0.12, ox: 0.1 }, phone: { ox: 0, oy: 0.2 } },
+  { el: "about", at: 0.5, shot: { ...inside, px: -32, py: 13.1, pz: 12.3, lx: 6, ly: 12.4, lz: 6.8, hour: 0.12, ox: 0.12 }, phone: { ox: 0, oy: 0.2 } },
   // the projects go round while the camera stands still over the city
   { el: "work", at: 0.05, shot: { ...inside, px: -4, py: 31, pz: 8, lx: 0, ly: 30, lz: -12, hour: 0.2, neon: 0, ring: 1, ox: 0.2 }, phone: { ox: 0, oy: 0.2, pz: 12 } },
   { el: "work", at: 0.95, shot: { ...inside, px: 3, py: 33, pz: 8, lx: 0, ly: 32, lz: -12, hour: 0.5, neon: 0, ring: 1, ox: 0.2 }, phone: { ox: 0, oy: 0.2, pz: 12 } },
   // up over the roofs as the sky pales
-  { el: "toolkit", at: 0.5, shot: { ...inside, px: -20, py: 45, pz: 21, lx: 10, ly: 14, lz: -10, hour: 0.66, neon: 1, ox: 0.1, fog: L(0.0135) }, phone: { ox: 0, oy: 0.18 } },
+  { el: "toolkit", at: 0.5, shot: { ...inside, px: -20, py: 45, pz: 21, lx: 10, ly: 14, lz: -10, hour: 0.63, neon: 1, ox: 0.1, fog: L(0.0135) }, phone: { ox: 0, oy: 0.18 } },
   { el: "resume", at: 0.22, shot: { ...gate, ox: 0, px: 0, py: 150, pz: 150, ly: 52, lz: -30, fov: 42, fog: L(0.0005), hour: 0.84, neon: 1, veil: 0 } },
   // out in the open: the lid comes down and the sun comes up behind the city
   { el: "contact", at: 0.32, shot: { ...gate, px: -10, py: 132, pz: 372, lx: -10, ly: 112, lz: -300, fov: 36, ox: 0.17, oy: 0.07, fog: L(0.0004), hour: 1, neon: 1, lid: 0, veil: 1 }, phone: { ox: 0, oy: 0.3, px: 0, lx: 0, fov: 36 } },

@@ -79,7 +79,7 @@ export function makeFireflies(count: number, lo: THREE.Vector3, hi: THREE.Vector
 }
 
 /** City rain: thin camera-facing streaks that end at the first roof below. */
-export function makeCityRain(count: number, roofs: { map: Uint8Array; W: number; D: number }, floor: number) {
+export function makeCityRain(count: number, roofs: { map: Uint8Array; W: number; D: number }, floor: number, amber: THREE.Color) {
   const r = rng(2);
   const g = new THREE.InstancedBufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, -1, 1, 0, 1, 1, 0], 3));
@@ -90,9 +90,9 @@ export function makeCityRain(count: number, roofs: { map: Uint8Array; W: number;
   map.needsUpdate = true;
   const m = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
-    uniforms: { t: { value: 0 }, amount: { value: 1 }, center: { value: new THREE.Vector3() }, roofs: { value: map }, color: { value: new THREE.Color("#b9c9c4") } },
+    uniforms: { t: { value: 0 }, amount: { value: 1 }, center: { value: new THREE.Vector3() }, roofs: { value: map }, color: { value: new THREE.Color("#b9c9c4") }, amber: { value: amber } },
     vertexShader: /* glsl */ `
-      attribute vec4 aDrop; uniform float t; uniform vec3 center; uniform sampler2D roofs; varying float a, v;
+      attribute vec4 aDrop; uniform float t; uniform vec3 center; uniform sampler2D roofs; varying float a, v, lampK;
       void main(){
         vec3 size = vec3(44.0, 34.0, 44.0), p = aDrop.xyz * size; p.y -= t * (36.0 + 12.0 * aDrop.w);
         p = mod(p - center, size) - size * 0.5 + center;
@@ -103,9 +103,12 @@ export function makeCityRain(count: number, roofs: { map: Uint8Array; W: number;
         vec3 q = p + b * position.y * len + side * position.x * (0.0045 + d * 0.00042);
         float roof = texture2D(roofs, (p.xz + vec2(50.0, 28.0)) / vec2(100.0, 56.0)).r * 255.0 / 8.0 + ${floor.toFixed(1)};
         a = step(roof, p.y) * smoothstep(1.2, 3.5, d) * (1.0 - smoothstep(12.0, 21.0, d));
+        // a streak shows when a street lamp stands behind it
+        vec3 on = p + normalize(p - cameraPosition) * 7.0;
+        lampK = exp(-abs(on.z - 11.5) * 0.3) * exp(-max(on.y - 10.5, 0.0) * 0.22);
         v = position.y; gl_Position = a > 0.0 ? projectionMatrix * viewMatrix * vec4(q, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
       }`,
-    fragmentShader: "uniform vec3 color; uniform float amount; varying float a, v; void main(){ gl_FragColor = vec4(color * 0.55, a * amount * 0.34 * sin(v * 3.1416)); }",
+    fragmentShader: "uniform vec3 color, amber; uniform float amount; varying float a, v, lampK; void main(){ gl_FragColor = vec4(mix(color * 0.16, amber * 0.7, lampK), a * amount * (0.3 + 0.35 * lampK) * sin(v * 3.1416)); }",
   });
   const o = new THREE.Mesh(g, m);
   o.frustumCulled = false;
