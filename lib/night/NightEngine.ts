@@ -225,7 +225,7 @@ export class NightEngine {
       to.add(o);
       this.load += load;
     };
-    const city = buildCity(this.time, this.gg, tex, this.mirror.wet, TIERS.high.leaves);
+    const city = buildCity(this.time, this.gg, tex, this.mirror.wet, TIERS.high.leaves, flags().cars);
     this.cityRain = makeCityRain(TIERS.high.rain, city.roofs, FLOOR);
     const both = new THREE.Group().add(city.root, city.walls);
     const parts = [add(both, b.root, 0.15).then(() => { this.city = city; this.spend(); })];

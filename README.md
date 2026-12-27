@@ -28,9 +28,11 @@ port 3102, then `node scripts/shoot-posters.mjs`.
 
 - Looking at a project for about a second clears its level. Progress is kept in
   the visitor's browser only (`night-levels`).
-- Clearing all five opens a drawer in the box at sunrise. The note is in
-  `lib/content.ts`; **set `draft: false` once it is written.**
+- Clearing all five opens a drawer in the front of the box at sunrise. The note is in
+  `lib/content.ts`.
 - The lock on the box is optional: 2, then 6. Holding or skipping always works.
+- The machine code on the roads is a real Commodore 64 program. It prints
+  HELLO, NAIROBI; `lib/night/city/code.ts` explains it.
 - Secret: up, up, down, down, left, right, left, right, B, A. Try it inside the
   city.
 
@@ -41,6 +43,8 @@ To see the opening again, clear this site's storage or use a private window.
     NEXT_PUBLIC_TEST=1 npm run build
 
 - `?stats` shows live frame rate, quality level and resolution.
-- `?leaves=off` shows the project screens without leaves.
+- `?leaves=on` puts the leaves back round the project screens.
+- `?road=cars` brings the car lights back in place of the code.
+- `?drawer` opens the drawer without clearing the levels: `/?drawer#contact`.
 
-A normal build ignores both.
+A normal build ignores all of these.

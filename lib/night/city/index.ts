@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { sway } from "../forest";
 import { rng } from "../rng";
 import type { Tex } from "../tex";
+import { buildCode } from "./code";
 import { dull, facadeMaterial, type CityAir } from "./facade";
 import { AVENUE, FLOOR, KICC, plan, roofMap, type Block } from "./plan";
 import { buildStreet, buildTraffic, type Wet } from "./street";
@@ -18,7 +19,7 @@ const AMBER = new THREE.Color("#ffb060");
 export const MIRROR = 2;
 
 /** Nairobi at night after rain, 100 mm by 56 mm, in the hollow of the box. */
-export function buildCity(time: THREE.IUniform<number>, gg: THREE.IUniform<number>, tex: Tex, wet: Wet, plants: number) {
+export function buildCity(time: THREE.IUniform<number>, gg: THREE.IUniform<number>, tex: Tex, wet: Wet, plants: number, cars: boolean) {
   const root = new THREE.Group();
   const seen = new THREE.Group(); // reflected
   const rest = new THREE.Group();
@@ -111,8 +112,8 @@ export function buildCity(time: THREE.IUniform<number>, gg: THREE.IUniform<numbe
     place(poles, i, x, FLOOR, z, 1);
     poles.setColorAt(i, C.set("#3a3f3d"));
   }
-  const traffic = buildTraffic(air, r);
-  seen.add(traffic);
+  if (cars) seen.add(buildTraffic(air, r));
+  else rest.add(buildCode(air, r)); // it lies flat on the road, so there is nothing to mirror
 
   // ---- a few acacias, where the pavement is widest ----
   const tree = dull(air, { map: tex.acacia, color: "#3d5136", alphaTest: 0.4, side: THREE.DoubleSide });

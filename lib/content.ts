@@ -110,12 +110,13 @@ export const contact = {
   linkedin: "https://www.linkedin.com/in/kevin-ongaro",
 };
 
-/** The note in the hidden drawer. Set `draft` to false once it is yours. */
+/** The note in the hidden drawer. `draft: true` puts a warning label on it. */
 export const note = {
-  draft: true,
-  title: "You looked at everything",
+  draft: false,
+  title: "You opened every single project",
   text: [
-    "Most people skim. You went through all five projects, so this one is for you: thank you.",
-    "If something here made you think of a problem worth solving, tell me about it.",
+    "Nobody does that. People agree to terms and conditions with less reading.",
+    "There was going to be a prize, but the budget went on the trees. So here is some free wisdom instead: hardware is the part you can kick, software is the part you shout at, and this drawer worked first time. One of those is a lie.",
+    "If you have a bug, an idea or a frightening deadline, write to me. I'll be up. It's always 2am somewhere.",
   ],
 };
