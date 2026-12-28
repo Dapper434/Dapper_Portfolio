@@ -81,7 +81,7 @@ export const projects: Project[] = [
     href: "https://caelum-facility.vercel.app/",
     code: "https://github.com/Dapper434/CAELUM",
     shot: "/projects/caelum.webp",
-    shotAlt: "CAELUM admin console sign-in beside a map of the hospital network in Kenya",
+    shotAlt: "CAELUM home page: “Blood, where it’s needed. On time.” beside a blood bag and a stethoscope",
     blurb:
       "One hospital runs out of blood while another watches the same units expire. CAELUM forecasts demand for each blood group and routes near-expiry blood to where it's needed, courier and cold chain included.",
     tags: ["REACT", "FLASK", "SUPABASE", "FORECASTING"],

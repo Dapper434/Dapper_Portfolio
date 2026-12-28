@@ -15,7 +15,7 @@ const SITES = {
   clinvia: ["https://clinvia-indol.vercel.app/", 1280, 800],
   sokocredit: ["https://soko-credit-client.vercel.app/", 940, 880],
   sokolink: ["https://sokolink-frontend.vercel.app/", 1200, 1030],
-  caelum: ["https://caelum-console.vercel.app/", 1200, 1030],
+  caelum: ["https://caelum-facility.vercel.app/", 1200, 1030],
 };
 const out = new URL("../public/projects/", import.meta.url).pathname;
 const only = process.argv.slice(2);
